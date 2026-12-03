@@ -327,7 +327,7 @@ void main(){
 const VS = `attribute vec2 a;void main(){gl_Position=vec4(a,0,1);}`;
 function ink(cv, pal, focus, seed, reach=.78, scale=.6){
   const gl = cv.getContext('webgl',{antialias:false,premultipliedAlpha:false,preserveDrawingBuffer:true});
-  if(!gl) return ()=>{};
+  if(!gl){ const none=()=>{}; none.free=none; none.lost=()=>false; return none; }
   const sh=(t,s)=>{const o=gl.createShader(t);gl.shaderSource(o,s);gl.compileShader(o);return o};
   const pr=gl.createProgram(); gl.attachShader(pr,sh(gl.VERTEX_SHADER,VS)); gl.attachShader(pr,sh(gl.FRAGMENT_SHADER,FS)); gl.linkProgram(pr); gl.useProgram(pr);
   gl.bindBuffer(gl.ARRAY_BUFFER,gl.createBuffer()); gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([-1,-1,3,-1,-1,3]),gl.STATIC_DRAW);
@@ -336,17 +336,29 @@ function ink(cv, pal, focus, seed, reach=.78, scale=.6){
   ['C0','C1','C2','C3'].forEach((k,i)=>gl.uniform3fv(U(k),hex(pal[i])));
   gl.uniform2fv(U('F'),focus); gl.uniform1f(U('S'),seed); gl.uniform1f(U('M'),reach);
   const uR=U('R'), uT=U('T');
-  return t=>{
+  const draw = t=>{
+    if(gl.isContextLost()) return;
     const w=Math.round(cv.clientWidth*scale), hh=Math.round(cv.clientHeight*scale);
     if(!w) return;
     if(cv.width!==w||cv.height!==hh){cv.width=w;cv.height=hh;gl.viewport(0,0,w,hh);gl.uniform2f(uR,w,hh);}
     gl.uniform1f(uT,t); gl.drawArrays(gl.TRIANGLES,0,3);
   };
+  // browsers keep only ~16 WebGL contexts alive; release ours when the cards go away
+  draw.free = ()=>gl.getExtension('WEBGL_lose_context')?.loseContext();
+  draw.lost = ()=>gl.isContextLost();
+  return draw;
 }
 
 // ---------- landing ----------
 const $ = id => document.getElementById(id);
-const landDraw = ink($('landInk'), ['#120a0d','#7a2633','#ff8a66','#68e0cc'], [.78,.55], 4.1, 1.05, .45);
+const landInk = cv => ink(cv, ['#120a0d','#7a2633','#ff8a66','#68e0cc'], [.78,.55], 4.1, 1.05, .45);
+let landDraw = landInk($('landInk'));
+// a lost context can't be revived on the same canvas, so swap in a fresh one
+function reviveLand(){
+  if(!landDraw.lost()) return;
+  const old=$('landInk'), cv=old.cloneNode(false); old.replaceWith(cv); landDraw = landInk(cv);
+}
+const freeCards = () => story?.drawers.forEach(d=>d.free());
 let view = 'land';
 const msg = (h, err) => { $('msg').innerHTML = h; $('msg').className = 'msg'+(err?' err':''); };
 function showErr(e){ lastErr = e; const m = T[UI].err[e.error]; msg(esc(typeof m==='function' ? m(e) : (m || e.message || T[UI].err.internal)), true); }
@@ -369,7 +381,7 @@ $('form').addEventListener('submit', e=>{ e.preventDefault(); load($('site').val
 document.querySelectorAll('[data-ex]').forEach(b=>b.onclick=()=>load(b.dataset.ex));
 $('again').onclick = ()=>{ history.pushState({}, '', location.pathname); toLand(); };
 addEventListener('popstate', ()=>{ const s=new URLSearchParams(location.search).get('site'); s ? load(s,false) : toLand(); });
-function toLand(){ view='land'; story=null; lastData=null; UI=preferredUI(); applyUI(); $('result').hidden=true; $('land').hidden=false; document.body.classList.remove('all'); document.title = `Ghost Unwrapped ${YEAR}`; $('site').focus(); }
+function toLand(){ view='land'; freeCards(); story=null; reviveLand(); lastData=null; UI=preferredUI(); applyUI(); $('result').hidden=true; $('land').hidden=false; document.body.classList.remove('all'); document.title = `Ghost Unwrapped ${YEAR}`; $('site').focus(); }
 
 // ---------- card language (the blog's) ----------
 const PERSONA_KIND = [
@@ -567,6 +579,7 @@ function show(D, lang = blogLang(D), keep = null){
   lastData = D;
   UI = lang;   // results page speaks the blog's language until the visitor picks another
   const {cards, html, title} = buildCards(D, lang);
+  freeCards();
   const deck=$('deck'), ticks=$('ticks'), spread=$('spread');
   deck.innerHTML = `<button class="tap l" id="prev"></button><button class="tap r" id="next"></button>` + html;
   spread.innerHTML = html.replace(/<article /g,'<div class="cell"><article ').replace(/<\/article>/g,'</article><button class="dl" type="button" data-dl></button></div>');
