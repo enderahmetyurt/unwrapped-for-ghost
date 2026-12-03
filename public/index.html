@@ -5,10 +5,10 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Ghost Unwrapped</title>
 <meta name="description" content="Ghost ile çalışan blogunun yıl özetini kart kart çıkar.">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Anybody:ital,wdth,wght@0,50..150,300..900;1,50..150,300..900&display=swap" rel="stylesheet">
+<link rel="preload" href="/fonts/anybody-latin.woff2" as="font" type="font/woff2" crossorigin>
 <style>
+@font-face{font-family:"Anybody";font-style:normal;font-weight:300 900;font-stretch:50% 150%;font-display:swap;src:url(/fonts/anybody-latin-ext.woff2) format("woff2");unicode-range:U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C4,U+2113,U+2C60-2C7F,U+A720-A7FF}
+@font-face{font-family:"Anybody";font-style:normal;font-weight:300 900;font-stretch:50% 150%;font-display:swap;src:url(/fonts/anybody-latin.woff2) format("woff2");unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD}
 :root{
   --room:#0d0c0e;
   --fg:#f6f1ea;
@@ -74,6 +74,19 @@ form button:disabled{opacity:.6;cursor:progress;transform:none}
 .tap{position:absolute;top:0;bottom:0;z-index:5;background:none;border:0;cursor:pointer}
 .tap.l{left:0;width:33%}.tap.r{right:0;width:67%}
 .help{text-align:center;color:rgba(246,241,234,.5);font-size:13px;padding:0 16px 26px}
+.under{display:flex;justify-content:center;padding:2px 16px 10px}
+.dl{display:inline-flex;align-items:center;gap:8px;border:1.5px solid rgba(246,241,234,.35);background:rgba(255,255,255,.06);color:var(--fg);font:700 14px var(--font);font-variation-settings:"wdth" 90;padding:9px 16px;border-radius:99px;cursor:pointer;transition:background .2s,border-color .2s,transform .2s var(--ease)}
+.dl:hover{background:rgba(255,255,255,.12);border-color:var(--fg)}
+.dl:active{transform:scale(.97)}
+.dl svg{width:16px;height:16px}
+.dl[aria-busy=true]{opacity:.7;cursor:progress}
+.dl.err{border-color:#ffb0a0;color:#ffb0a0}
+.cell{display:flex;flex-direction:column;align-items:center;gap:10px}
+.cell .card{width:100%}
+.card.snap{opacity:1!important;visibility:visible!important;transform:none!important;transition:none!important}
+.snap .in{animation:none!important;opacity:1!important;transform:none!important;filter:none!important}
+.snap .flex{font-variation-settings:"wdth" 78!important}
+.snap .weeks i{animation:none!important}
 
 /* ---------- card ---------- */
 :root{--noise:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E")}
@@ -138,7 +151,7 @@ form button:disabled{opacity:.6;cursor:progress;transform:none}
 .grid2 span{display:block;font-size:3.2cqw;color:var(--fg-2)}
 .grid2 b{display:block;font-size:7cqw;font-weight:900;font-variation-settings:"wdth" 70;color:var(--acc);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .spread{display:none;max-width:1040px;margin:0 auto;padding:4px 16px 60px;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:20px}
-.spread .card{position:relative;aspect-ratio:9/16}
+.spread .card{position:relative;aspect-ratio:9/16;width:100%}
 body.all .stage,body.all .help{display:none}
 body.all .spread{display:grid}
 
@@ -178,7 +191,8 @@ body.all .spread{display:grid}
     <div class="ticks" id="ticks"></div>
     <div class="deck" id="deck"></div>
   </div></div>
-  <p class="help">Dokun ya da ← → · basılı tut, dursun · ekran görüntüsü alıp paylaş</p>
+  <div class="under"><button class="dl" id="dlNow" type="button"></button></div>
+  <p class="help">Dokun ya da ← → · basılı tut, dursun</p>
   <div class="spread" id="spread"></div>
 </section>
 
@@ -190,7 +204,7 @@ const DAY = ['Pazar','Pazartesi','Salı','Çarşamba','Perşembe','Cuma','Cumart
 const esc = s => String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const lower = s => s.toLocaleLowerCase('tr');
 const andList = a => a.length>1 ? a.slice(0,-1).join(', ')+' ve '+a.at(-1) : (a[0]||'');
-const thumb = u => !u ? '' : u.includes('images.unsplash.com') ? u.replace(/w=\d+/,'w=600') : u.replace('/content/images/','/content/images/size/w600/');
+const thumb = u => !u ? '' : '/api/img?u='+encodeURIComponent(u.includes('images.unsplash.com') ? u.replace(/w=\d+/,'w=600') : u.replace('/content/images/','/content/images/size/w600/'));
 const safeUrl = u => /^https?:\/\//i.test(u||'') ? u : '#';
 // Turkish locative after a number: 2026'da, 2025'te, 2020'de
 const loc = n => { n=String(n); const d=n.at(-1), t=n.at(-2);
@@ -224,7 +238,7 @@ void main(){
 }`;
 const VS = `attribute vec2 a;void main(){gl_Position=vec4(a,0,1);}`;
 function ink(cv, pal, focus, seed, reach=.78, scale=.6){
-  const gl = cv.getContext('webgl',{antialias:false,premultipliedAlpha:false});
+  const gl = cv.getContext('webgl',{antialias:false,premultipliedAlpha:false,preserveDrawingBuffer:true});
   if(!gl) return ()=>{};
   const sh=(t,s)=>{const o=gl.createShader(t);gl.shaderSource(o,s);gl.compileShader(o);return o};
   const pr=gl.createProgram(); gl.attachShader(pr,sh(gl.VERTEX_SHADER,VS)); gl.attachShader(pr,sh(gl.FRAGMENT_SHADER,FS)); gl.linkProgram(pr); gl.useProgram(pr);
@@ -372,13 +386,15 @@ function show(D){
   const {cards, html, title} = buildCards(D);
   const deck=$('deck'), ticks=$('ticks'), spread=$('spread');
   deck.innerHTML = `<button class="tap l" id="prev" aria-label="Önceki kart"></button><button class="tap r" id="next" aria-label="Sonraki kart"></button>` + html;
-  spread.innerHTML = html;
+  spread.innerHTML = html.replace(/<article /g,'<div class="cell"><article ').replace(/<\/article>/g,'</article><button class="dl" type="button" data-dl></button></div>');
+  spread.querySelectorAll('[data-dl]').forEach(b=>{ b.innerHTML=DL_LABEL; b.onclick=()=>exportCard(b.previousElementSibling,b); });
   ticks.innerHTML = cards.map((_,i)=>`<button aria-label="${i+1}. kart"></button>`).join('');
   $('who').textContent = title;
   document.title = `${title} · Unwrapped ${D.year}`;
   const els=[...deck.querySelectorAll('.card')], all=[...spread.querySelectorAll('.card')], tk=[...ticks.children];
   const drawers = new Map([...els,...all].map(el=>{ const c=cards[+el.dataset.i]; return [el, ink(el.querySelector('canvas'), c.pal, c.focus, +el.dataset.i*3.7+1.3)]; }));
-  story = {els, all, tk, drawers, idx:0, t0:performance.now(), spent:0, held:false};
+  story = {els, all, tk, drawers, idx:0, t0:performance.now(), spent:0, held:false, host:D.site.url.replace(/^https?:\/\//,'').replace(/[^a-z0-9.-]+/gi,'-'), year:D.year};
+  $('dlNow').innerHTML = DL_LABEL; $('dlNow').classList.remove('err');
   $('prev').onclick=()=>go(story.idx-1); $('next').onclick=()=>go(story.idx+1);
   tk.forEach((b,i)=>b.onclick=()=>go(i));
   view='result'; $('land').hidden=true; $('result').hidden=false;
@@ -401,6 +417,42 @@ $('deck').addEventListener('pointerdown',()=>{downAt=performance.now(); if(story
 addEventListener('pointerup',()=>{ if(story) story.held=false });
 $('deck').addEventListener('click',e=>{ if(performance.now()-downAt>300) e.stopPropagation(); },true);
 addEventListener('keydown',e=>{ if(view!=='result'||e.target.tagName==='INPUT') return; if(e.key==='ArrowRight') go(story.idx+1); if(e.key==='ArrowLeft') go(story.idx-1); });
+
+// ---------- PNG export ----------
+const DL_ICON = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11m0 0-4.5-4.5M12 15l4.5-4.5M5 19h14"/></svg>`;
+const DL_LABEL = `${DL_ICON}<span>PNG indir</span>`;
+let shot = null;
+async function exportCard(card, btn){
+  if(!card || btn.getAttribute('aria-busy')==='true') return;
+  const i = +card.dataset.i, wasHeld = story.held;
+  btn.setAttribute('aria-busy','true'); btn.classList.remove('err'); btn.querySelector('span').textContent = 'Hazırlanıyor…';
+  story.held = true;
+  try{
+    shot ??= import('/vendor/modern-screenshot-4.7.0.mjs');
+    const { domToBlob } = await shot;
+    await document.fonts.ready;
+    card.querySelectorAll('[data-count]').forEach(n=>n.textContent=fmt(+n.dataset.count));
+    card.classList.add('snap');
+    story.drawers.get(card)(performance.now()/1000);
+    await Promise.all([...card.querySelectorAll('img')].map(im=>im.complete?0:new Promise(r=>{im.onload=im.onerror=r})));
+    const blob = await domToBlob(card, { scale: 1080/card.offsetWidth, type:'image/png', filter: n => !(n.classList && n.classList.contains('tap')) });
+    const name = `${story.host}-unwrapped-${story.year}-${i+1}.png`;
+    const file = new File([blob], name, { type:'image/png' });
+    if (matchMedia('(pointer: coarse)').matches && navigator.canShare?.({ files:[file] })) {
+      await navigator.share({ files:[file] }).catch(()=>{});
+    } else {
+      const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name;
+      document.body.append(a); a.click(); a.remove(); setTimeout(()=>URL.revokeObjectURL(a.href), 4000);
+    }
+    btn.querySelector('span').textContent = 'İndirildi';
+    setTimeout(()=>{ if(btn.getAttribute('aria-busy')!=='true') btn.querySelector('span').textContent='PNG indir'; }, 1800);
+  }catch(e){
+    console.error(e); btn.classList.add('err'); btn.querySelector('span').textContent = 'Olmadı, tekrar dene';
+  }finally{
+    card.classList.remove('snap'); btn.removeAttribute('aria-busy'); story.held = wasHeld;
+  }
+}
+$('dlNow').onclick = ()=>exportCard(story.els[story.idx], $('dlNow'));
 
 // ---------- loop ----------
 let drewStill = 0;

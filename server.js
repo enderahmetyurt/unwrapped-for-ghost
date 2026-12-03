@@ -34,13 +34,13 @@ async function assertPublic(u) {
   if (!addrs.length || addrs.some(a => privateIp(a.address))) throw new UserError('invalid_url', 'Bu adrese erişilemez.');
 }
 
-async function safeFetch(url, { maxBytes = 6e6, json = false } = {}) {
+async function safeFetch(url, { maxBytes = 6e6, json = false, binary = false } = {}) {
   let u = new URL(url);
   for (let hop = 0; hop < 4; hop++) {
     await assertPublic(u);
     let res;
     try {
-      res = await fetch(u, { redirect: 'manual', headers: { 'user-agent': UA, accept: json ? 'application/json' : 'text/html' }, signal: AbortSignal.timeout(10000) });
+      res = await fetch(u, { redirect: 'manual', headers: { 'user-agent': UA, accept: binary ? 'image/avif,image/webp,image/png,image/jpeg,image/*' : json ? 'application/json' : 'text/html' }, signal: AbortSignal.timeout(10000) });
     } catch { throw new UserError('unreachable', 'Siteye ulaşılamadı.', 502); }
     if (res.status >= 300 && res.status < 400 && res.headers.get('location')) { u = new URL(res.headers.get('location'), u); continue; }
     if (!res.ok) return { ok: false, status: res.status, url: u };
@@ -50,6 +50,7 @@ async function safeFetch(url, { maxBytes = 6e6, json = false } = {}) {
       size += value.length; if (size > maxBytes) { reader.cancel(); throw new UserError('too_large', 'Site yanıtı çok büyük.', 502); }
       chunks.push(value);
     }
+    if (binary) return { ok: true, buf: Buffer.concat(chunks), type: res.headers.get('content-type') || '', url: u };
     const text = Buffer.concat(chunks).toString('utf8');
     if (!json) return { ok: true, text, url: u };
     try { return { ok: true, data: JSON.parse(text), url: u }; } catch { return { ok: false, status: 502, url: u }; }
@@ -123,11 +124,17 @@ async function buildWrapped(input, year) {
 // ---------- tiny cache + rate limit ----------
 const cache = new Map(); const TTL = 6 * 3600e3;
 const hits = new Map();
-function limited(ip) {
-  const now = Date.now(), h = (hits.get(ip) || []).filter(t => now - t < 60e3);
-  h.push(now); hits.set(ip, h); if (hits.size > 5000) hits.clear();
-  return h.length > 15;
+function limited(ip, bucket = 'api', max = 15) {
+  const k = bucket + '|' + ip, now = Date.now(), h = (hits.get(k) || []).filter(t => now - t < 60e3);
+  h.push(now); hits.set(k, h); if (hits.size > 5000) hits.clear();
+  return h.length > max;
 }
+const STATIC = {
+  '/fonts/anybody-latin.woff2': 'font/woff2',
+  '/fonts/anybody-latin-ext.woff2': 'font/woff2',
+  '/vendor/modern-screenshot-4.7.0.mjs': 'text/javascript; charset=utf-8',
+};
+const RASTER = /^image\/(jpeg|png|webp|avif|gif)\b/i;
 
 // ---------- server ----------
 const send = (res, status, body, type = 'application/json; charset=utf-8', extra = {}) => {
@@ -149,6 +156,21 @@ http.createServer(async (req, res) => {
       const data = await buildWrapped(site, year);
       cache.set(ck, { at: Date.now(), data }); if (cache.size > 300) cache.delete(cache.keys().next().value);
       return send(res, 200, data, undefined, { 'cache-control': 'public, max-age=600' });
+    }
+    if (u.pathname === '/api/img') {
+      // same-origin image proxy so cards can be exported to PNG without tainting the canvas
+      const ip = req.headers['x-forwarded-for']?.split(',')[0].trim() || req.socket.remoteAddress;
+      if (limited(ip, 'img', 150)) return send(res, 429, 'slow down', 'text/plain');
+      let target; try { target = new URL(u.searchParams.get('u') || ''); } catch { return send(res, 400, 'bad url', 'text/plain'); }
+      const r = await safeFetch(target, { binary: true, maxBytes: 8e6 });
+      if (!r.ok || !RASTER.test(r.type)) return send(res, 415, 'not an image', 'text/plain');
+      res.writeHead(200, { 'content-type': r.type.split(';')[0], 'cache-control': 'public, max-age=86400', 'x-content-type-options': 'nosniff', 'content-security-policy': "default-src 'none'" });
+      return res.end(r.buf);
+    }
+    if (STATIC[u.pathname]) {
+      const body = await readFile(new URL('./public' + u.pathname, import.meta.url));
+      res.writeHead(200, { 'content-type': STATIC[u.pathname], 'cache-control': 'public, max-age=31536000, immutable', 'x-content-type-options': 'nosniff' });
+      return res.end(body);
     }
     if (u.pathname === '/' || u.pathname === '/index.html') return send(res, 200, await readFile(INDEX, 'utf8'), 'text/html; charset=utf-8');
     if (u.pathname === '/healthz') return send(res, 200, 'ok', 'text/plain');
