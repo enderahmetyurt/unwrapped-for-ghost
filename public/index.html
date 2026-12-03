@@ -1,0 +1,426 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ghost Unwrapped</title>
+<meta name="description" content="Ghost ile çalışan blogunun yıl özetini kart kart çıkar.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Anybody:ital,wdth,wght@0,50..150,300..900;1,50..150,300..900&display=swap" rel="stylesheet">
+<style>
+:root{
+  --room:#0d0c0e;
+  --fg:#f6f1ea;
+  --fg-2:rgba(246,241,234,.72);
+  --ease:cubic-bezier(.16,1,.3,1);
+  --font:"Anybody",system-ui,sans-serif;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{background:var(--room);color:var(--fg)}
+body{font:400 16px/1.35 var(--font);min-height:100vh;-webkit-font-smoothing:antialiased}
+::selection{background:var(--fg);color:var(--room)}
+:focus-visible{outline:2px solid var(--fg);outline-offset:3px}
+a{color:inherit}
+[hidden]{display:none!important}
+
+/* ---------- landing ---------- */
+.land{position:relative;min-height:100vh;display:flex;flex-direction:column;isolation:isolate;overflow:hidden}
+.land canvas{position:absolute;inset:0;width:100%;height:100%;z-index:-2}
+.land::after{content:"";position:absolute;inset:-50%;z-index:-1;pointer-events:none;opacity:.18;mix-blend-mode:overlay;background-image:var(--noise);animation:grain .9s steps(4) infinite}
+.land header{display:flex;justify-content:space-between;align-items:center;padding:20px 24px;font-weight:800;font-variation-settings:"wdth" 80}
+.land header a{font-weight:500;font-size:14px;color:var(--fg-2);text-decoration:none;font-variation-settings:"wdth" 100}
+.land header a:hover{color:var(--fg)}
+.hero{flex:1;display:flex;flex-direction:column;justify-content:center;padding:0 24px 12vh;max-width:1100px;width:100%;margin:0 auto}
+.hero h1{font-weight:900;text-transform:uppercase;font-size:clamp(52px,11vw,150px);line-height:.84;letter-spacing:-.01em;text-shadow:0 8px 40px rgba(0,0,0,.35);animation:breathe 4s ease-in-out infinite alternate}
+.hero h1 span{display:block;color:#ffb59c}
+.hero p{font-size:clamp(17px,2vw,21px);color:var(--fg-2);max-width:40ch;margin-top:22px;text-shadow:0 0 20px rgba(0,0,0,.6)}
+form{display:flex;gap:8px;margin-top:30px;max-width:560px;background:rgba(10,10,10,.55);border:1.5px solid rgba(246,241,234,.3);border-radius:99px;padding:6px;backdrop-filter:blur(10px)}
+form:focus-within{border-color:var(--fg)}
+form input{flex:1;min-width:0;border:0;background:none;color:var(--fg);font:500 17px var(--font);padding:10px 16px;outline:none}
+form input:focus-visible{outline:none}
+form input::placeholder{color:rgba(246,241,234,.45)}
+form button{border:0;border-radius:99px;background:var(--fg);color:var(--room);font:800 16px var(--font);font-variation-settings:"wdth" 90;padding:0 22px;cursor:pointer;white-space:nowrap;transition:transform .2s var(--ease)}
+form button:hover{transform:scale(1.03)}
+form button:disabled{opacity:.6;cursor:progress;transform:none}
+.hint{margin-top:14px;font-size:14px;color:var(--fg-2)}
+.hint button{border:0;background:none;color:var(--fg);font:inherit;text-decoration:underline;text-underline-offset:3px;cursor:pointer}
+.msg{margin-top:14px;font-size:16px;font-weight:600;min-height:1.4em}
+.msg.err{color:#ffb0a0}
+.dots::after{content:"";animation:dots 1.2s steps(4) infinite}
+@keyframes dots{0%{content:""}25%{content:"."}50%{content:".."}75%{content:"..."}}
+.land footer{padding:18px 24px;font-size:13px;color:rgba(246,241,234,.5)}
+
+/* ---------- result chrome ---------- */
+.top{display:flex;justify-content:space-between;align-items:center;gap:12px;max-width:1040px;margin:0 auto;padding:16px 16px 12px}
+.top .who{display:flex;align-items:baseline;gap:10px;min-width:0;flex:1}
+.top b{font-weight:800;font-size:17px;font-variation-settings:"wdth" 80;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+@media (max-width:480px){.top .who{flex-direction:column;gap:0}.top .again{padding:0;font-size:13px}}
+.top .again{border:0;background:none;color:var(--fg-2);font:500 14px var(--font);cursor:pointer;white-space:nowrap}
+.top .again:hover{color:var(--fg)}
+.seg{display:flex;gap:4px;background:rgba(255,255,255,.07);padding:3px;border-radius:99px;flex:none}
+.seg button{border:0;background:none;color:var(--fg-2);font:500 13px var(--font);padding:6px 13px;border-radius:99px;cursor:pointer}
+.seg button[aria-pressed=true]{background:var(--fg);color:var(--room)}
+.stage{display:flex;justify-content:center;padding:0 16px 12px}
+.story{width:min(430px,100%,calc((100vh - 112px)*9/16))}
+.ticks{display:flex;gap:4px;margin-bottom:8px}
+.ticks button{flex:1;height:14px;border:0;background:none;cursor:pointer;position:relative}
+.ticks button::after{content:"";position:absolute;inset:6px 0 auto;height:3px;border-radius:3px;background:rgba(255,255,255,.18)}
+.ticks .done::after{background:var(--fg)}
+.ticks .now::after{background:linear-gradient(90deg,var(--fg) var(--p,0%),rgba(255,255,255,.18) var(--p,0%))}
+.deck{position:relative;aspect-ratio:9/16}
+.deck .card{position:absolute;inset:0;opacity:0;visibility:hidden;transform:scale(.97);transition:opacity .5s var(--ease),transform .7s var(--ease),visibility 0s .5s}
+.deck .card.on{opacity:1;visibility:visible;transform:none;transition:opacity .5s var(--ease),transform .7s var(--ease)}
+.tap{position:absolute;top:0;bottom:0;z-index:5;background:none;border:0;cursor:pointer}
+.tap.l{left:0;width:33%}.tap.r{right:0;width:67%}
+.help{text-align:center;color:rgba(246,241,234,.5);font-size:13px;padding:0 16px 26px}
+
+/* ---------- card ---------- */
+:root{--noise:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E")}
+.card{container-type:inline-size;border-radius:18px;overflow:hidden;background:var(--c0);isolation:isolate;box-shadow:0 2px 4px rgba(0,0,0,.3),0 30px 60px -30px rgba(0,0,0,.8)}
+.card canvas{position:absolute;inset:0;width:100%;height:100%;z-index:-2}
+.card::after{content:"";position:absolute;inset:-50%;z-index:-1;pointer-events:none;opacity:.2;mix-blend-mode:overlay;background-image:var(--noise);animation:grain .9s steps(4) infinite}
+@keyframes grain{0%{transform:translate(0,0)}25%{transform:translate(-3%,2%)}50%{transform:translate(2%,-3%)}75%{transform:translate(-2%,-1%)}}
+.sheet{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;text-align:center;padding:6cqw 6.5cqw 5cqw;font-size:4.4cqw}
+.pill{max-width:90%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:800;font-size:3.4cqw;font-variation-settings:"wdth" 90;padding:1cqw 3cqw;border-radius:99px;background:rgba(10,10,10,.55);border:.4cqw solid var(--acc);box-shadow:0 0 4cqw -1cqw var(--acc)}
+.body{flex:1;width:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:0}
+.foot{width:100%;display:flex;justify-content:space-between;align-items:center;gap:3cqw;font-size:3.1cqw;color:var(--fg-2)}
+.foot .mark{display:flex;align-items:center;gap:1.6cqw;font-weight:700;color:var(--fg);font-variation-settings:"wdth" 85;white-space:nowrap}
+.foot .mark svg{width:4.6cqw;height:4.6cqw}
+.foot .url{text-transform:uppercase;font-weight:700;letter-spacing:.04em;font-variation-settings:"wdth" 75;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.say{font-weight:600;font-size:5cqw;line-height:1.15;color:var(--acc);text-wrap:balance;text-shadow:0 0 3cqw rgba(0,0,0,.55)}
+.say.w{color:var(--fg)}
+.mega{font-weight:900;text-transform:uppercase;line-height:.84;letter-spacing:-.01em;color:var(--fg);text-shadow:0 .6cqw 4cqw rgba(0,0,0,.35);overflow-wrap:anywhere}
+.num{font-weight:900;font-variant-numeric:tabular-nums;color:var(--acc);line-height:.9}
+.rule{width:100%;border:0;border-top:.35cqw dotted rgba(246,241,234,.45);margin:4cqw 0}
+.in{opacity:0;transform:translateY(5cqw);filter:blur(1.5cqw)}
+.on .in,.all .in{animation:rise 1s var(--ease) forwards;animation-delay:calc(var(--d,0)*90ms + 150ms)}
+@keyframes rise{to{opacity:1;transform:none;filter:none}}
+.on .in.flex,.all .in.flex{animation:rise 1s var(--ease) forwards,breathe 3.6s ease-in-out infinite alternate;animation-delay:calc(var(--d,0)*90ms + 150ms),calc(var(--d,0)*-.45s)}
+@keyframes breathe{from{font-variation-settings:"wdth" 56}to{font-variation-settings:"wdth" 96}}
+.stack{display:flex;flex-direction:column;align-items:center;gap:1.2cqw;margin:5cqw 0}
+.stack .mega{font-size:15.5cqw}
+.stack .mega small{display:block;font-size:.42em;font-weight:800;color:var(--acc);letter-spacing:.06em;margin-top:.25em}
+.weeks{display:grid;grid-template-columns:repeat(13,1fr);gap:1.6cqw;width:88%;margin:6cqw 0}
+.weeks i{aspect-ratio:1;border-radius:50%;background:rgba(246,241,234,.16)}
+.weeks i.y{background:var(--fg)}
+.weeks i.s{background:var(--acc);box-shadow:0 0 2.4cqw var(--acc)}
+.on .weeks i,.all .weeks i{animation:pop .5s var(--ease) both,wave 2.8s ease-in-out infinite;animation-delay:calc(var(--d)*18ms + 200ms),calc(var(--d)*60ms + 1.4s)}
+@keyframes pop{from{transform:scale(0)}}
+@keyframes wave{0%,100%{transform:scale(1)}12%{transform:scale(.55)}}
+.rank{list-style:none;width:100%;margin-top:6cqw;text-align:left}
+.rank li{text-shadow:0 0 3cqw rgba(0,0,0,.5);display:flex;align-items:center;gap:3.4cqw;padding:2.2cqw 0;border-bottom:.35cqw solid rgba(246,241,234,.35);font-size:6cqw;font-weight:800;font-variation-settings:"wdth" 92}
+.rank li .o{flex:none;width:7.6cqw;height:5cqw;border:.35cqw solid var(--fg-2);border-radius:99px;font-size:2.8cqw;font-weight:600;display:grid;place-items:center}
+.rank li .t{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.rank li .c{margin-left:auto;font-size:4.2cqw;font-weight:600;color:var(--fg-2)}
+.rank li:first-child{color:var(--acc)}
+.rank li:first-child .o{border-color:var(--acc)}
+.frame{position:relative;width:62%;aspect-ratio:1;border-radius:3cqw;padding:1.2cqw;margin:4cqw 0 5cqw;overflow:hidden}
+.frame::before{content:"";position:absolute;inset:-40%;background:conic-gradient(from 0deg,var(--acc),transparent 30%,var(--c3) 50%,transparent 75%,var(--acc));animation:spin 5s linear infinite}
+.frame img,.frame .ph{position:relative;display:block;width:100%;height:100%;object-fit:cover;border-radius:2cqw;background:var(--c1)}
+.frame .ph{display:grid;place-items:center;font-weight:900;font-size:30cqw;color:var(--acc)}
+.halo{position:absolute;width:62%;aspect-ratio:1;border-radius:6cqw;background:var(--acc);filter:blur(10cqw);opacity:.45;z-index:-1}
+@keyframes spin{to{transform:rotate(1turn)}}
+.title{font-weight:800;font-size:6cqw;line-height:1.05;font-variation-settings:"wdth" 82;text-wrap:balance;text-decoration:none;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+.count{display:flex;justify-content:space-between;align-items:baseline;width:100%}
+.count .num{font-size:12cqw}
+.word{font-size:25cqw;margin:2cqw 0}
+.chips{display:flex;flex-wrap:wrap;justify-content:center;gap:2cqw;margin-top:6cqw}
+.chips span{border:.35cqw solid rgba(246,241,234,.4);border-radius:99px;padding:1.2cqw 3.2cqw;font-weight:700;font-size:4cqw;background:rgba(10,10,10,.3)}
+.chips span b{color:var(--acc);margin-left:1.4cqw}
+.strip{width:calc(100% + 13cqw);overflow:hidden;margin:0 -6.5cqw 5cqw;mask:linear-gradient(90deg,transparent,#000 15%,#000 85%,transparent)}
+.strip div{display:flex;gap:2.4cqw;width:max-content;animation:slide 26s linear infinite}
+.strip img{width:20cqw;height:20cqw;object-fit:cover;border-radius:2.4cqw;background:var(--c1)}
+@keyframes slide{to{transform:translateX(-50%)}}
+.persona{font-size:12.5cqw}
+.grid2{display:grid;grid-template-columns:1fr 1fr;width:100%;margin-top:6cqw;text-align:left}
+.grid2 div{padding:2.4cqw 0;border-top:.35cqw dotted rgba(246,241,234,.45);min-width:0}
+.grid2 span{display:block;font-size:3.2cqw;color:var(--fg-2)}
+.grid2 b{display:block;font-size:7cqw;font-weight:900;font-variation-settings:"wdth" 70;color:var(--acc);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.spread{display:none;max-width:1040px;margin:0 auto;padding:4px 16px 60px;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:20px}
+.spread .card{position:relative;aspect-ratio:9/16}
+body.all .stage,body.all .help{display:none}
+body.all .spread{display:grid}
+
+@media (prefers-reduced-motion:reduce){
+  .in{opacity:1;transform:none;filter:none}
+  *,*::before,*::after{animation:none!important}
+}
+</style>
+</head>
+<body>
+
+<section class="land" id="land">
+  <canvas id="landInk"></canvas>
+  <header><span>Ghost Unwrapped</span><a href="https://ghost.org" target="_blank" rel="noopener">Ghost nedir?</a></header>
+  <div class="hero">
+    <h1>Blogunun<span id="heroYear"></span></h1>
+    <p>Ghost ile çalışan bir blogun adresini yaz. Yılın yazılarını okuyup altı karta dökelim: ritmin, türün, en çok konuşulan yazın, en çok tekrarladığın kelime.</p>
+    <form id="form" novalidate>
+      <input id="site" name="site" inputmode="url" autocomplete="url" spellcheck="false" placeholder="ornekblog.com" aria-label="Blog adresi" required>
+      <button id="go" type="submit">Oluştur</button>
+    </form>
+    <p class="hint">Denemek için: <button type="button" data-ex="enderahmetyurt.com">enderahmetyurt.com</button></p>
+    <p class="msg" id="msg" role="status" aria-live="polite"></p>
+  </div>
+  <footer>Sadece herkese açık veriler okunur: yazılar, etiketler, yorum sayıları. Görüntülenme sayıları herkese açık olmadığı için yok.</footer>
+</section>
+
+<section id="result" hidden>
+  <div class="top">
+    <div class="who"><b id="who"></b><button class="again" id="again">← Başka blog</button></div>
+    <div class="seg" role="group" aria-label="Görünüm">
+      <button aria-pressed="true" data-m="story">Hikâye</button>
+      <button aria-pressed="false" data-m="all">Hepsi</button>
+    </div>
+  </div>
+  <div class="stage"><div class="story">
+    <div class="ticks" id="ticks"></div>
+    <div class="deck" id="deck"></div>
+  </div></div>
+  <p class="help">Dokun ya da ← → · basılı tut, dursun · ekran görüntüsü alıp paylaş</p>
+  <div class="spread" id="spread"></div>
+</section>
+
+<script>
+const YEAR = String(new Date().getFullYear());
+const fmt = n => n.toLocaleString('tr-TR');
+const MONL = ['Ocak','Şubat','Mart','Nisan','Mayıs','Haziran','Temmuz','Ağustos','Eylül','Ekim','Kasım','Aralık'];
+const DAY = ['Pazar','Pazartesi','Salı','Çarşamba','Perşembe','Cuma','Cumartesi'];
+const esc = s => String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const lower = s => s.toLocaleLowerCase('tr');
+const andList = a => a.length>1 ? a.slice(0,-1).join(', ')+' ve '+a.at(-1) : (a[0]||'');
+const thumb = u => !u ? '' : u.includes('images.unsplash.com') ? u.replace(/w=\d+/,'w=600') : u.replace('/content/images/','/content/images/size/w600/');
+const safeUrl = u => /^https?:\/\//i.test(u||'') ? u : '#';
+// Turkish locative after a number: 2026'da, 2025'te, 2020'de
+const loc = n => { n=String(n); const d=n.at(-1), t=n.at(-2);
+  const one={1:'de',2:'de',3:'te',4:'te',5:'te',6:'da',7:'de',8:'de',9:'da'}, ten={1:'da',2:'de',3:'da',4:'ta',5:'de',6:'ta',7:'te',8:'de',9:'da',0:'de'};
+  return n+'’'+(d!=='0'?one[d]:ten[t]); };
+const poss = n => { n=String(n); const d=n.at(-1), t=n.at(-2);
+  const one={1:'i',2:'si',3:'ü',4:'ü',5:'i',6:'sı',7:'si',8:'i',9:'u'}, ten={1:'u',2:'si',3:'u',4:'ı',5:'si',6:'ı',7:'i',8:'i',9:'ı',0:'ü'};
+  return n+'’'+(d!=='0'?one[d]:ten[t]); };
+const hex = h => [1,3,5].map(i=>parseInt(h.slice(i,i+2),16)/255);
+const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+// ---------- ink shader ----------
+const FS = `precision highp float;
+uniform vec2 R; uniform float T,S; uniform vec3 C0,C1,C2,C3; uniform vec2 F; uniform float M;
+float h(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
+float n(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+1.),f.x),f.y);}
+float fbm(vec2 p){float v=0.,a=.5;mat2 m=mat2(1.6,1.2,-1.2,1.6);for(int i=0;i<5;i++){v+=a*n(p);p=m*p;a*=.5;}return v;}
+void main(){
+  vec2 uv=gl_FragCoord.xy/R; vec2 p=(gl_FragCoord.xy-.5*R)/R.y*1.7+S;
+  float t=T*.05;
+  vec2 q=vec2(fbm(p+t),fbm(p+vec2(5.2,1.3)-t));
+  vec2 r=vec2(fbm(p+3.*q+vec2(1.7,9.2)+t*1.4),fbm(p+3.*q+vec2(8.3,2.8)-t*1.2));
+  float f=fbm(p+3.4*r);
+  float band=smoothstep(.15,1.,sin(f*16.-T*.6)*.5+.5);
+  vec3 col=mix(C1,C2,smoothstep(.35,.85,f));
+  col=mix(col,C3,smoothstep(.45,.8,r.y)*band);
+  col+=band*.32*C2;
+  float d=length((uv-F)*vec2(R.x/R.y,1.));
+  float m=smoothstep(M,.06,d)*smoothstep(.3,.62,f+.12*band);
+  gl_FragColor=vec4(mix(C0,col,m),1.);
+}`;
+const VS = `attribute vec2 a;void main(){gl_Position=vec4(a,0,1);}`;
+function ink(cv, pal, focus, seed, reach=.78, scale=.6){
+  const gl = cv.getContext('webgl',{antialias:false,premultipliedAlpha:false});
+  if(!gl) return ()=>{};
+  const sh=(t,s)=>{const o=gl.createShader(t);gl.shaderSource(o,s);gl.compileShader(o);return o};
+  const pr=gl.createProgram(); gl.attachShader(pr,sh(gl.VERTEX_SHADER,VS)); gl.attachShader(pr,sh(gl.FRAGMENT_SHADER,FS)); gl.linkProgram(pr); gl.useProgram(pr);
+  gl.bindBuffer(gl.ARRAY_BUFFER,gl.createBuffer()); gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([-1,-1,3,-1,-1,3]),gl.STATIC_DRAW);
+  const a=gl.getAttribLocation(pr,'a'); gl.enableVertexAttribArray(a); gl.vertexAttribPointer(a,2,gl.FLOAT,false,0,0);
+  const U=k=>gl.getUniformLocation(pr,k);
+  ['C0','C1','C2','C3'].forEach((k,i)=>gl.uniform3fv(U(k),hex(pal[i])));
+  gl.uniform2fv(U('F'),focus); gl.uniform1f(U('S'),seed); gl.uniform1f(U('M'),reach);
+  const uR=U('R'), uT=U('T');
+  return t=>{
+    const w=Math.round(cv.clientWidth*scale), hh=Math.round(cv.clientHeight*scale);
+    if(!w) return;
+    if(cv.width!==w||cv.height!==hh){cv.width=w;cv.height=hh;gl.viewport(0,0,w,hh);gl.uniform2f(uR,w,hh);}
+    gl.uniform1f(uT,t); gl.drawArrays(gl.TRIANGLES,0,3);
+  };
+}
+
+// ---------- landing ----------
+const $ = id => document.getElementById(id);
+$('heroYear').textContent = poss(YEAR);
+document.title = `Ghost Unwrapped ${YEAR}`;
+const landDraw = ink($('landInk'), ['#120a0d','#7a2633','#ff8a66','#68e0cc'], [.78,.55], 4.1, 1.05, .45);
+let view = 'land';
+const msg = (t, err) => { $('msg').innerHTML = t; $('msg').className = 'msg'+(err?' err':''); };
+
+async function load(site, push=true){
+  site = site.trim(); if(!site){ msg('Bir blog adresi yaz.', true); $('site').focus(); return; }
+  $('go').disabled = true; $('site').value = site;
+  msg(`<span class="dots">${esc(site.replace(/^https?:\/\//,''))} okunuyor</span>`);
+  try{
+    const r = await fetch(`/api/wrapped?site=${encodeURIComponent(site)}&year=${YEAR}`);
+    const data = await r.json().catch(()=>({message:'Sunucudan yanıt alınamadı.'}));
+    if(!r.ok) throw new Error(data.message || 'Bir şeyler ters gitti.');
+    if(push) history.pushState({site}, '', `?site=${encodeURIComponent(site.replace(/^https?:\/\//,'').replace(/\/+$/,''))}`);
+    msg(''); show(data);
+  }catch(e){ msg(esc(e.message), true); }
+  finally{ $('go').disabled = false; }
+}
+$('form').addEventListener('submit', e=>{ e.preventDefault(); load($('site').value); });
+document.querySelectorAll('[data-ex]').forEach(b=>b.onclick=()=>load(b.dataset.ex));
+$('again').onclick = ()=>{ history.pushState({}, '', location.pathname); toLand(); };
+addEventListener('popstate', ()=>{ const s=new URLSearchParams(location.search).get('site'); s ? load(s,false) : toLand(); });
+function toLand(){ view='land'; $('result').hidden=true; $('land').hidden=false; document.body.classList.remove('all'); $('site').focus(); }
+
+// ---------- cards ----------
+const MARK = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path d="M4 12c0-4.4 3.6-8 8-8s8 3.6 8 8-3.6 8-8 8"/><path d="M8 12a4 4 0 1 1 4 4"/></svg>`;
+let story = null;
+
+function buildCards(D){
+  const P = D.posts.slice().sort((a,b)=>a.date.localeCompare(b.date));
+  const host = D.site.url.replace(/^https?:\/\//,'');
+  const words = P.reduce((s,p)=>s+p.words,0), mins = P.reduce((s,p)=>s+p.reading,0);
+  const comments = P.reduce((s,p)=>s+p.comments,0);
+  const byMonth = Array(12).fill(0); P.forEach(p=>byMonth[+p.date.slice(5,7)-1]++);
+  const maxM = Math.max(...byMonth), peaks = byMonth.map((n,i)=>n===maxM?MONL[i]:null).filter(Boolean);
+  const byDay = Array(7).fill(0); P.forEach(p=>byDay[new Date(p.date+'T12:00').getDay()]++);
+  const topDay = byDay.indexOf(Math.max(...byDay));
+  const tagC = {}; P.forEach(p=>{ const t=p.tag==='—'?'Etiketsiz':p.tag; tagC[t]=(tagC[t]||0)+1; });
+  const tags = Object.entries(tagC).sort((a,b)=>b[1]-a[1]);
+  const talked = P.filter(p=>p.comments>0).sort((a,b)=>b.comments-a.comments);
+  const longest = P.slice().sort((a,b)=>b.words-a.words)[0];
+  const wk = d => { const t=new Date(d+'T12:00'), y=new Date(t.getFullYear(),0,1); return Math.floor(((t-y)/864e5 + y.getDay())/7); };
+  const weeks = new Set(P.map(p=>wk(p.date)));
+  let streak=0,cur=0,sEnd=0; for(let i=0;i<=53;i++){ if(weeks.has(i)){cur++; if(cur>streak){streak=cur;sEnd=i}} else cur=0; }
+  const sStart = sEnd-streak+1;
+  const PERSONA = {'Görüş':'düşünürü','Yazılım':'zanaatkârı','Hayat':'gözlemcisi','Kitap':'okuru','Film/Dizi':'izleyicisi'};
+  const persona = `${DAY[topDay]} ${PERSONA[tags[0][0]]||'anlatıcısı'}`;
+  const word = D.fillers?.[0] || D.topWords?.[0] || null;
+  const isFiller = !!D.fillers?.[0];
+  const others = (isFiller ? D.fillers.slice(1) : (D.topWords||[]).slice(1,4));
+  const featured = talked[0] || longest;
+  const imgs = P.filter(p=>p.image).slice(-10);
+  const streakLine = streak>1 ? `${streak} hafta hiç aksatmadın.` : `Yılın ${weeks.size} haftasında yazdın.`;
+
+  const cards = [
+   {pal:['#160b0e','#7a2633','#ff8a66','#68e0cc'], acc:'#ffb59c', focus:[.5,.52], html:`
+     <p class="say in" style="--d:0">${D.year} özetin hazır</p>
+     <div class="stack">
+       <div class="mega flex in" style="--d:1">${P.length} yazı</div>
+       <div class="mega flex in" style="--d:2">${fmt(words)}<small>kelime</small></div>
+       <div class="mega flex in" style="--d:3">${fmt(mins)} dk<small>okuma</small></div>
+     </div>
+     <p class="say w in" style="--d:4">Gel, birlikte geri saralım.</p>`},
+   {pal:['#08120c','#1d6a3a','#c6f06a','#43c4ea'], acc:'#d4f58a', focus:[.5,.85], html:`
+     <p class="say w in" style="--d:0">Sen bir</p>
+     <div class="mega flex in" style="--d:1;font-size:15cqw;margin:1cqw 0">${DAY[topDay]}</div>
+     <p class="say w in" style="--d:2">yazarısın.</p>
+     <div class="weeks in" style="--d:3">${Array.from({length:52},(_,i)=>`<i style="--d:${i}" class="${weeks.has(i)?(streak>1&&i>=sStart&&i<=sEnd?'s':'y'):''}"></i>`).join('')}</div>
+     <p class="say in" style="--d:4">${P.length} yazının <span class="num" data-count="${byDay[topDay]}">0</span> tanesi ${lower(DAY[topDay])} günü çıktı.</p>
+     <p class="say w in" style="--d:5;margin-top:2cqw">${streakLine}</p>`},
+   {pal:['#0f0c1c','#4d34b8','#c4b0ff','#ffd166'], acc:'#d8caff', focus:[.5,1.02], html:`
+     <p class="say w in" style="--d:0">En çok yazdığın tür</p>
+     <div class="mega flex in" style="--d:1;font-size:${tags[0][0].length>8?15:21}cqw;margin:2cqw 0">${esc(tags[0][0])}</div>
+     <p class="say in" style="--d:2"><span class="num" data-count="${tags[0][1]}">0</span> yazı. En dolu ay${peaks.length>1?'lar':''}: ${andList(peaks)}.</p>
+     <ol class="rank">${tags.slice(0,5).map(([t,n],i)=>`<li class="in" style="--d:${i+3}"><span class="o">${i+1}</span><span class="t">${esc(t)}</span><span class="c">${n}</span></li>`).join('')}</ol>`},
+   {pal:['#180b13','#a52a62','#ff97c1','#ffb547'], acc:'#ffb0d0', focus:[.5,.7], html:`
+     <p class="say w in" style="--d:0">${talked.length?'En çok konuşulan yazın':'Yılın en uzun yazısı'}</p>
+     <div class="halo"></div>
+     <div class="frame in" style="--d:1">${featured.image?`<img src="${esc(thumb(featured.image))}" alt="" loading="lazy" referrerpolicy="no-referrer">`:`<div class="ph">${esc(featured.title.trim()[0]||'·')}</div>`}</div>
+     <a class="title in" style="--d:2" href="${esc(safeUrl(featured.url))}" target="_blank" rel="noopener">${esc(featured.title)}</a>
+     <hr class="rule in" style="--d:3">
+     ${talked.length
+       ? `<div class="count in" style="--d:3"><span class="num" data-count="${featured.comments}">0</span><span class="say w">yorum</span></div>
+          <hr class="rule in" style="--d:4">
+          <p class="say w in" style="--d:4">Toplamda <span style="color:var(--acc)">${comments} yorum</span>, ${talked.length} yazının altında.</p>`
+       : `<div class="count in" style="--d:3"><span class="num" data-count="${featured.words}">0</span><span class="say w">kelime</span></div>
+          <hr class="rule in" style="--d:4">
+          <p class="say w in" style="--d:4">${featured.reading} dakikalık bir okuma.</p>`}`},
+   {pal:['#0a1120','#1c4aa0','#79d3ff','#b4f0c6'], acc:'#9ee2ff', focus:[.5,.5], html: word ? `
+     <p class="say w in" style="--d:0">${isFiller?'Bu yıl en çok şunu dedin:':'En çok yazdığın kelime:'}</p>
+     <div class="mega flex word in" style="--d:1;font-size:${word[0].length>7?17:25}cqw">${esc(word[0])}</div>
+     <p class="say in" style="--d:2">Tam <span class="num" data-count="${word[1]}">0</span> kez.</p>
+     ${others.length?`<div class="chips in" style="--d:3">${others.map(([w,n])=>`<span>${esc(w)}<b>${n}</b></span>`).join('')}</div>`:''}
+     ${isFiller && D.topWords?.length?`<hr class="rule in" style="--d:4"><p class="say w in" style="--d:4">Konuların: ${D.topWords.slice(0,4).map(w=>esc(w[0])).join(', ')}.</p>`:''}`
+     : `<p class="say w in" style="--d:0">Bu yıl toplam</p><div class="mega flex word in" style="--d:1">${fmt(words)}</div><p class="say in" style="--d:2">kelime yazdın.</p>`},
+   {pal:['#121014','#e0525b','#ffd166','#73d2ff'], acc:'#ffe08a', focus:[.5,.9], html:`
+     ${imgs.length>=4?`<div class="strip in" style="--d:0"><div>${[...imgs,...imgs].map(p=>`<img src="${esc(thumb(p.image))}" alt="" loading="lazy" referrerpolicy="no-referrer">`).join('')}</div></div>`:''}
+     <p class="say w in" style="--d:1">${loc(D.year)} sen bir</p>
+     <div class="mega flex persona in" style="--d:2">${persona}</div>
+     <div class="grid2 in" style="--d:3">
+       <div><span>Yazı</span><b>${P.length}</b></div><div><span>Kelime</span><b>${fmt(words)}</b></div>
+       <div><span>Yorum</span><b>${D.commentsOn?comments:'—'}</b></div><div><span>Aktif hafta</span><b>${weeks.size}</b></div>
+       <div><span>Favori tür</span><b>${esc(tags[0][0])}</b></div><div><span>Seri</span><b>${streak} hafta</b></div>
+     </div>`},
+  ];
+  const html = cards.map((c,i)=>`<article class="card" style="--c0:${c.pal[0]};--c1:${c.pal[1]};--c3:${c.pal[3]};--acc:${c.acc}" data-i="${i}" aria-label="Kart ${i+1}">
+    <canvas></canvas>
+    <div class="sheet">
+      <div class="pill">${esc(D.site.title)}</div>
+      <div class="body">${c.html}</div>
+      <div class="foot"><span class="mark">${MARK}Unwrapped ’${String(D.year).slice(2)}</span><span class="url">${esc(host)}</span></div>
+    </div></article>`).join('');
+  return {cards, html, title:D.site.title};
+}
+
+function counts(card){
+  card.querySelectorAll('[data-count]').forEach(n=>{
+    const to=+n.dataset.count, s=performance.now();
+    const step=now=>{const k=Math.min(1,(now-s)/1200), e=1-Math.pow(1-k,4); n.textContent=fmt(Math.round(to*e)); if(k<1) requestAnimationFrame(step)};
+    requestAnimationFrame(step);
+  });
+}
+
+function show(D){
+  const {cards, html, title} = buildCards(D);
+  const deck=$('deck'), ticks=$('ticks'), spread=$('spread');
+  deck.innerHTML = `<button class="tap l" id="prev" aria-label="Önceki kart"></button><button class="tap r" id="next" aria-label="Sonraki kart"></button>` + html;
+  spread.innerHTML = html;
+  ticks.innerHTML = cards.map((_,i)=>`<button aria-label="${i+1}. kart"></button>`).join('');
+  $('who').textContent = title;
+  document.title = `${title} · Unwrapped ${D.year}`;
+  const els=[...deck.querySelectorAll('.card')], all=[...spread.querySelectorAll('.card')], tk=[...ticks.children];
+  const drawers = new Map([...els,...all].map(el=>{ const c=cards[+el.dataset.i]; return [el, ink(el.querySelector('canvas'), c.pal, c.focus, +el.dataset.i*3.7+1.3)]; }));
+  story = {els, all, tk, drawers, idx:0, t0:performance.now(), spent:0, held:false};
+  $('prev').onclick=()=>go(story.idx-1); $('next').onclick=()=>go(story.idx+1);
+  tk.forEach((b,i)=>b.onclick=()=>go(i));
+  view='result'; $('land').hidden=true; $('result').hidden=false;
+  mode('story'); go(0); scrollTo(0,0);
+}
+const DUR=7500;
+function go(i){
+  const s=story; s.idx=Math.max(0,Math.min(s.els.length-1,i)); s.spent=0; s.t0=performance.now();
+  s.els.forEach((e,j)=>{ e.classList.remove('on'); if(j===s.idx){ void e.offsetWidth; e.classList.add('on'); counts(e);} });
+  s.tk.forEach((b,j)=>{ b.className=j<s.idx?'done':j===s.idx?'now':''; b.style.removeProperty('--p'); });
+}
+function mode(m){
+  document.querySelectorAll('.seg button').forEach(x=>x.setAttribute('aria-pressed', x.dataset.m===m));
+  document.body.classList.toggle('all', m==='all');
+  if(m==='all') story.all.forEach(counts); else go(story.idx);
+}
+document.querySelectorAll('.seg button').forEach(b=>b.onclick=()=>mode(b.dataset.m));
+let downAt=0;
+$('deck').addEventListener('pointerdown',()=>{downAt=performance.now(); if(story) story.held=true});
+addEventListener('pointerup',()=>{ if(story) story.held=false });
+$('deck').addEventListener('click',e=>{ if(performance.now()-downAt>300) e.stopPropagation(); },true);
+addEventListener('keydown',e=>{ if(view!=='result'||e.target.tagName==='INPUT') return; if(e.key==='ArrowRight') go(story.idx+1); if(e.key==='ArrowLeft') go(story.idx-1); });
+
+// ---------- loop ----------
+let drewStill = 0;
+function frame(now){
+  const t = still ? 8 : now/1000;
+  if(view==='land') landDraw(t);
+  else if(story){
+    const s=story;
+    if(document.body.classList.contains('all')) s.all.forEach(el=>s.drawers.get(el)(t + +el.dataset.i*11));
+    else {
+      s.drawers.get(s.els[s.idx])(t);
+      if(s.held) s.t0=now; else { s.spent+=now-s.t0; s.t0=now; const p=Math.min(1,s.spent/DUR); s.tk[s.idx].style.setProperty('--p',p*100+'%'); if(p>=1&&s.idx<s.els.length-1) go(s.idx+1); }
+    }
+  }
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+
+const initial = new URLSearchParams(location.search).get('site');
+if(initial) load(initial, false); else $('site').focus();
+</script>
+</body>
+</html>

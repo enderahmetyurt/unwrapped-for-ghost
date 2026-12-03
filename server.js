@@ -1,0 +1,161 @@
+// Ghost Unwrapped — zero-dependency Node server (Node 18+).
+// GET /                      → the app
+// GET /api/wrapped?site=…    → year-in-review JSON for a public Ghost site
+import http from 'node:http';
+import { readFile } from 'node:fs/promises';
+import { lookup } from 'node:dns/promises';
+import net from 'node:net';
+
+const PORT = +process.env.PORT || 3000;
+const DEFAULT_YEAR = String(new Date().getFullYear());
+const UA = 'GhostUnwrapped/1.0';
+const INDEX = new URL('./public/index.html', import.meta.url);
+
+// ---------- safe fetching (user-supplied URLs → guard against SSRF) ----------
+class UserError extends Error { constructor(code, msg, status = 400) { super(msg); this.code = code; this.status = status; } }
+
+function privateIp(ip) {
+  if (net.isIPv4(ip)) {
+    const [a, b] = ip.split('.').map(Number);
+    return a === 10 || a === 127 || a === 0 || (a === 169 && b === 254) || (a === 172 && b >= 16 && b <= 31) ||
+      (a === 192 && b === 168) || (a === 100 && b >= 64 && b <= 127) || a >= 224;
+  }
+  const v = ip.toLowerCase();
+  if (v.startsWith('::ffff:')) return privateIp(v.slice(7));
+  return v === '::1' || v === '::' || v.startsWith('fc') || v.startsWith('fd') || v.startsWith('fe80');
+}
+
+async function assertPublic(u) {
+  if (!['http:', 'https:'].includes(u.protocol)) throw new UserError('invalid_url', 'Sadece http/https adresleri.');
+  if (u.port && !['80', '443'].includes(u.port)) throw new UserError('invalid_url', 'Bu port desteklenmiyor.');
+  if (u.username || u.password) throw new UserError('invalid_url', 'Adreste kullanıcı bilgisi olmamalı.');
+  let addrs;
+  try { addrs = await lookup(u.hostname, { all: true }); } catch { throw new UserError('unreachable', 'Bu adres bulunamadı.', 404); }
+  if (!addrs.length || addrs.some(a => privateIp(a.address))) throw new UserError('invalid_url', 'Bu adrese erişilemez.');
+}
+
+async function safeFetch(url, { maxBytes = 6e6, json = false } = {}) {
+  let u = new URL(url);
+  for (let hop = 0; hop < 4; hop++) {
+    await assertPublic(u);
+    let res;
+    try {
+      res = await fetch(u, { redirect: 'manual', headers: { 'user-agent': UA, accept: json ? 'application/json' : 'text/html' }, signal: AbortSignal.timeout(10000) });
+    } catch { throw new UserError('unreachable', 'Siteye ulaşılamadı.', 502); }
+    if (res.status >= 300 && res.status < 400 && res.headers.get('location')) { u = new URL(res.headers.get('location'), u); continue; }
+    if (!res.ok) return { ok: false, status: res.status, url: u };
+    const reader = res.body.getReader(); const chunks = []; let size = 0;
+    for (;;) {
+      const { done, value } = await reader.read(); if (done) break;
+      size += value.length; if (size > maxBytes) { reader.cancel(); throw new UserError('too_large', 'Site yanıtı çok büyük.', 502); }
+      chunks.push(value);
+    }
+    const text = Buffer.concat(chunks).toString('utf8');
+    if (!json) return { ok: true, text, url: u };
+    try { return { ok: true, data: JSON.parse(text), url: u }; } catch { return { ok: false, status: 502, url: u }; }
+  }
+  throw new UserError('unreachable', 'Çok fazla yönlendirme.', 502);
+}
+
+// ---------- Ghost data ----------
+const TR = /[çğıöşüÇĞİÖŞÜ]/g;
+const STOP = new Set(`ve bir bu da de için ile ama çok daha ne gibi olan en mi ki o şey her ben biz sen siz onlar kadar sonra şimdi var yok değil diye olarak bana beni benim bizim zaman hiç hem ya veya ise bile gerçekten aslında belki sadece şu nasıl neden çünkü olduğu oldu olur olsun olmak olduğunu kendi tüm bütün ilk iki yine artık önce böyle öyle bunu buna ancak aynı geliyor yeni fazla şeyi şeyler bence oluyor yapmak başka şekilde biri the a an and or of to in is it that for on with as this be are was i you we my not but at by from have has can if so they your what our do just more about all when there their one me how no up out like will would been than then also into only which some its it's i'm don't isn't here even most these those were them get got make much very really actually`.split(/\s+/));
+const FILL = ['biraz', 'zaten', 'aslında', 'gerçekten', 'sanki', 'yani', 'really', 'actually', 'basically', 'just'];
+const attr = (html, name) => (html.match(new RegExp(`${name}="([^"]+)"`)) || [])[1];
+
+async function buildWrapped(input, year) {
+  let raw = String(input || '').trim();
+  if (!raw) throw new UserError('invalid_url', 'Bir site adresi yaz.');
+  if (!/^https?:\/\//i.test(raw)) raw = 'https://' + raw;
+  let site; try { site = new URL(raw); } catch { throw new UserError('invalid_url', 'Bu bir web adresine benzemiyor.'); }
+  site.hash = ''; site.search = '';
+
+  const home = await safeFetch(site);
+  if (!home.ok) throw new UserError('unreachable', `Site ${home.status} döndürdü.`, 502);
+  const html = home.text, base = home.url;
+  const key = (html.match(/data-key="([a-f0-9]{26})"/) || [])[1];
+  const apiRaw = attr(html, 'data-api');
+  const isGhost = /<meta name="generator" content="Ghost/i.test(html);
+  if (!key || !apiRaw) throw new UserError('not_ghost', isGhost
+    ? 'Bu bir Ghost sitesi ama genel içerik anahtarı sayfada yok (site araması kapalı olabilir).'
+    : 'Bu bir Ghost sitesine benzemiyor.', 422);
+  const api = new URL(apiRaw, base).href.replace(/\/?$/, '/');
+
+  const settings = (await safeFetch(`${api}settings/?key=${key}`, { json: true })).data?.settings || {};
+  const filter = encodeURIComponent(`published_at:>='${year}-01-01'+published_at:<'${+year + 1}-01-01'`);
+  const posts = [];
+  for (let page = 1; page <= 20; page++) {
+    const r = await safeFetch(`${api}posts/?key=${key}&limit=100&page=${page}&filter=${filter}&include=tags&formats=plaintext&fields=id,title,url,published_at,reading_time,feature_image`, { json: true, maxBytes: 25e6 });
+    if (!r.ok) throw new UserError('unreachable', 'Yazılar okunamadı.', 502);
+    posts.push(...r.data.posts);
+    if (!r.data.meta?.pagination?.next) break;
+  }
+  if (!posts.length) throw new UserError('no_posts', `${year} yılında yayımlanmış yazı bulunamadı.`, 404);
+
+  // public comment counts (Ghost native comments); missing → comments disabled
+  const countsApi = attr(html, 'data-comments-counts-api') || attr(html, 'comments-counts-api') || new URL('members/api/comments/counts/', base.origin + base.pathname.replace(/\/?$/, '/')).href;
+  const counts = {}; let commentsOn = true;
+  for (let i = 0; i < posts.length && commentsOn; i += 80) {
+    const r = await safeFetch(`${new URL(countsApi, base).href}?ids=${posts.slice(i, i + 80).map(p => p.id).join(',')}`, { json: true });
+    if (r.ok) Object.assign(counts, r.data); else commentsOn = false;
+  }
+
+  const words = new Map(), fills = new Map();
+  const bump = (m, k) => m.set(k, (m.get(k) || 0) + 1);
+  const out = posts.map(p => {
+    const txt = (p.plaintext || '').replace(/\s+/g, ' ').trim();
+    const ws = txt.toLocaleLowerCase('tr').match(/[\p{L}']+/gu) || [];
+    for (const w of ws) { if (FILL.includes(w)) bump(fills, w); else if (w.length > 3 && !STOP.has(w)) bump(words, w); }
+    return {
+      title: p.title, url: p.url, date: p.published_at.slice(0, 10), reading: p.reading_time || 0, words: ws.length,
+      comments: counts[p.id] || 0, tag: p.tags?.[0]?.name || '—',
+      lang: (txt.match(TR) || []).length > txt.length * 0.005 ? 'tr' : 'en',
+      lead: (txt.split(/(?<=[.!?])\s/)[0] || '').slice(0, 240), image: p.feature_image || null,
+    };
+  });
+  const top = (m, n) => [...m].sort((a, b) => b[1] - a[1]).slice(0, n);
+  return {
+    site: { url: base.origin + base.pathname.replace(/\/$/, ''), title: settings.title || base.hostname, description: settings.description || '', accent: settings.accent_color || null, icon: settings.icon || null },
+    year: String(year), commentsOn, posts: out, topWords: top(words, 10), fillers: top(fills, 4),
+  };
+}
+
+// ---------- tiny cache + rate limit ----------
+const cache = new Map(); const TTL = 6 * 3600e3;
+const hits = new Map();
+function limited(ip) {
+  const now = Date.now(), h = (hits.get(ip) || []).filter(t => now - t < 60e3);
+  h.push(now); hits.set(ip, h); if (hits.size > 5000) hits.clear();
+  return h.length > 15;
+}
+
+// ---------- server ----------
+const send = (res, status, body, type = 'application/json; charset=utf-8', extra = {}) => {
+  res.writeHead(status, { 'content-type': type, 'x-content-type-options': 'nosniff', 'referrer-policy': 'no-referrer', ...extra });
+  res.end(typeof body === 'string' ? body : JSON.stringify(body));
+};
+
+http.createServer(async (req, res) => {
+  const u = new URL(req.url, 'http://x');
+  try {
+    if (req.method !== 'GET') return send(res, 405, { error: 'method' });
+    if (u.pathname === '/api/wrapped') {
+      const ip = req.headers['x-forwarded-for']?.split(',')[0].trim() || req.socket.remoteAddress;
+      const year = /^20\d\d$/.test(u.searchParams.get('year') || '') ? u.searchParams.get('year') : DEFAULT_YEAR;
+      const site = (u.searchParams.get('site') || '').trim().toLowerCase().replace(/\/+$/, '');
+      const ck = `${site}|${year}`, hit = cache.get(ck);
+      if (hit && Date.now() - hit.at < TTL) return send(res, 200, hit.data, undefined, { 'cache-control': 'public, max-age=600' });
+      if (limited(ip)) return send(res, 429, { error: 'rate_limited', message: 'Biraz yavaş, bir dakika sonra tekrar dene.' });
+      const data = await buildWrapped(site, year);
+      cache.set(ck, { at: Date.now(), data }); if (cache.size > 300) cache.delete(cache.keys().next().value);
+      return send(res, 200, data, undefined, { 'cache-control': 'public, max-age=600' });
+    }
+    if (u.pathname === '/' || u.pathname === '/index.html') return send(res, 200, await readFile(INDEX, 'utf8'), 'text/html; charset=utf-8');
+    if (u.pathname === '/healthz') return send(res, 200, 'ok', 'text/plain');
+    return send(res, 404, 'Not found', 'text/plain');
+  } catch (e) {
+    if (e instanceof UserError) return send(res, e.status, { error: e.code, message: e.message });
+    console.error(e);
+    return send(res, 500, { error: 'internal', message: 'Bir şeyler ters gitti.' });
+  }
+}).listen(PORT, () => console.log(`Ghost Unwrapped → http://localhost:${PORT}`));
