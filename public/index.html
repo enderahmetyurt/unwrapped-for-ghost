@@ -55,7 +55,7 @@ form button:disabled{opacity:.6;cursor:progress;transform:none}
 .top{display:flex;justify-content:space-between;align-items:center;gap:12px;max-width:1040px;margin:0 auto;padding:16px 16px 12px}
 .top .who{display:flex;align-items:baseline;gap:10px;min-width:0;flex:1}
 .top b{font-weight:800;font-size:17px;font-variation-settings:"wdth" 80;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
-@media (max-width:480px){.top .who{flex-direction:column;gap:0}.top .again{padding:0;font-size:13px}}
+@media (max-width:480px){.top{flex-wrap:wrap;row-gap:10px}.top .who{flex:1 1 100%;flex-direction:row;align-items:baseline;justify-content:space-between}.top .again{padding:0;font-size:13px}.top .tools{flex:1 1 100%;justify-content:space-between}}
 .top .again{border:0;background:none;color:var(--fg-2);font:500 14px var(--font);cursor:pointer;white-space:nowrap}
 .top .again:hover{color:var(--fg)}
 .seg{display:flex;gap:4px;background:rgba(255,255,255,.07);padding:3px;border-radius:99px;flex:none}
@@ -169,7 +169,7 @@ body.all .spread{display:grid}
 
 <section class="land" id="land">
   <canvas id="landInk"></canvas>
-  <header><span>Ghost Unwrapped</span><div class="right"><a href="https://ghost.org" target="_blank" rel="noopener" data-t="whatGhost"></a><div class="langs" role="group" aria-label="Language"><button type="button" data-lang="tr">TR</button><button type="button" data-lang="en">EN</button></div></div></header>
+  <header><span>Ghost Unwrapped</span><div class="right"><a href="https://ghost.org" target="_blank" rel="noopener" data-t="whatGhost"></a><div class="langs" role="group" aria-label="Language"><button type="button" data-lang="tr">TR</button><button type="button" data-lang="en">EN</button><button type="button" data-lang="de">DE</button><button type="button" data-lang="fr">FR</button></div></div></header>
   <div class="hero">
     <h1><span id="heroA" style="display:inline;color:inherit"></span><span id="heroYear"></span></h1>
     <p data-t="intro"></p>
@@ -187,7 +187,7 @@ body.all .spread{display:grid}
   <div class="top">
     <div class="who"><b id="who"></b><button class="again" id="again" data-t="again"></button></div>
     <div class="tools">
-      <div class="langs" role="group" aria-label="Language"><button type="button" data-lang="tr">TR</button><button type="button" data-lang="en">EN</button></div>
+      <div class="langs" role="group" aria-label="Language"><button type="button" data-lang="tr">TR</button><button type="button" data-lang="en">EN</button><button type="button" data-lang="de">DE</button><button type="button" data-lang="fr">FR</button></div>
       <div class="seg" role="group" id="segGroup">
         <button aria-pressed="true" data-m="story" data-t="story"></button>
         <button aria-pressed="false" data-m="all" data-t="all"></button>
@@ -210,7 +210,8 @@ const thumb = u => !u ? '' : '/api/img?u='+encodeURIComponent(u.includes('images
 const safeUrl = u => /^https?:\/\//i.test(u||'') ? u : '#';
 const hex = h => [1,3,5].map(i=>parseInt(h.slice(i,i+2),16)/255);
 const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
-const fmtIn = lang => n => n.toLocaleString(lang==='tr'?'tr-TR':'en-US');
+const NUM_LOCALE = {tr:'tr-TR', en:'en-US', de:'de-DE', fr:'fr-FR'};
+const fmtIn = lang => n => n.toLocaleString(NUM_LOCALE[lang]||'en-US');
 const cardFmt = el => fmtIn(el.closest('.card')?.lang || 'en');
 // Turkish suffixes after a number: 2026'da / 2026'sı
 const trSuffix = (n, one, ten) => { n=String(n); const d=n.at(-1), t=n.at(-2); return n+'’'+(d!=='0'?one[d]:ten[t]); };
@@ -221,7 +222,7 @@ const poss = n => trSuffix(n, {1:'i',2:'si',3:'ü',4:'ü',5:'i',6:'sı',7:'si',8
 const T = {
   tr: {
     whatGhost:'Ghost nedir?', heroA:'Blogunun', heroB:()=>poss(YEAR),
-    intro:'Ghost ile çalışan bir blogun adresini yaz. Yılın yazılarını okuyup altı karta dökelim: ritmin, türün, en çok konuşulan yazın, en çok tekrarladığın kelime. Kartlar blogun kendi dilinde çıkar.',
+    intro:'Ghost ile çalışan bir blogun adresini yaz. Yılın yazılarını okuyup altı karta dökelim: ritmin, türün, en çok konuşulan yazın, en çok tekrarladığın kelime. Kartlar blogun dilinde açılır, dili üstten değiştirebilirsin.',
     placeholder:'ornekblog.com', siteLabel:'Blog adresi', create:'Oluştur', try:'Denemek için:',
     note:'Sadece herkese açık veriler okunur: yazılar, etiketler, yorum sayıları. Görüntülenme sayıları herkese açık olmadığı için yok.',
     reading:h=>`${h} okunuyor`, again:'← Başka blog', story:'Hikâye', all:'Hepsi', view:'Görünüm',
@@ -235,7 +236,7 @@ const T = {
   },
   en: {
     whatGhost:'What’s Ghost?', heroA:'Your blog’s', heroB:()=>YEAR,
-    intro:'Enter the address of any blog that runs on Ghost. We read the year’s posts and turn them into six cards: your rhythm, your genre, your most-discussed post, the word you repeat most. Cards come out in the blog’s own language.',
+    intro:'Enter the address of any blog that runs on Ghost. We read the year’s posts and turn them into six cards: your rhythm, your genre, your most-discussed post, the word you repeat most. Cards open in the blog’s language; switch it at the top.',
     placeholder:'yourblog.com', siteLabel:'Blog address', create:'Create', try:'Try it with',
     note:'Only public data is read: posts, tags and comment counts. View counts aren’t public, so they aren’t here.',
     reading:h=>`Reading ${h}`, again:'← Another blog', story:'Story', all:'All', view:'View',
@@ -247,9 +248,40 @@ const T = {
       no_posts:d=>`No posts were published in ${d.year}.`, too_large:'The site’s response is too large.', rate_limited:'Slow down a little, try again in a minute.',
       internal:'Something went wrong.', network:'Couldn’t reach the server.' },
   },
+  de: {
+    whatGhost:'Was ist Ghost?', heroA:'Dein Blog', heroB:()=>YEAR,
+    intro:'Gib die Adresse eines Blogs ein, der mit Ghost läuft. Wir lesen die Beiträge des Jahres und machen daraus sechs Karten: dein Rhythmus, dein Genre, dein meistdiskutierter Beitrag, das Wort, das du am häufigsten wiederholst. Die Karten öffnen in der Sprache des Blogs, oben kannst du sie wechseln.',
+    placeholder:'deinblog.de', siteLabel:'Blog-Adresse', create:'Erstellen', try:'Zum Ausprobieren:',
+    note:'Gelesen werden nur öffentliche Daten: Beiträge, Tags und Kommentarzahlen. Aufrufzahlen sind nicht öffentlich, deshalb fehlen sie.',
+    reading:h=>`${h} wird gelesen`, again:'← Anderer Blog', story:'Story', all:'Alle', view:'Ansicht',
+    help:'Tippen oder ← → · gedrückt halten zum Pausieren', prev:'Vorherige Karte', next:'Nächste Karte', card:i=>`Karte ${i}`,
+    dl:'PNG herunterladen', dlBusy:'Wird vorbereitet…', dlDone:'Gespeichert', dlErr:'Hat nicht geklappt, nochmal versuchen',
+    err:{ empty:'Gib eine Blog-Adresse ein.', invalid_url:'Das sieht nicht nach einer Webadresse aus.', blocked_url:'Diese Adresse ist von hier aus nicht erreichbar.',
+      not_found:'Diese Adresse gibt es nicht.', unreachable:'Die Seite war nicht erreichbar.', http_status:d=>`Die Seite hat einen Fehler zurückgegeben (${d.status}).`,
+      not_ghost:'Das sieht nicht nach einer Ghost-Seite aus.', ghost_no_key:'Das ist eine Ghost-Seite, aber ihr öffentlicher Content-Schlüssel fehlt auf der Seite (vielleicht ist die Suche ausgeschaltet).',
+      no_posts:d=>`${d.year} wurden keine Beiträge veröffentlicht.`, too_large:'Die Antwort der Seite ist zu groß.', rate_limited:'Etwas langsamer, versuch es in einer Minute nochmal.',
+      internal:'Etwas ist schiefgelaufen.', network:'Der Server war nicht erreichbar.' },
+  },
+  fr: {
+    whatGhost:'C’est quoi Ghost ?', heroA:'Ton blog en', heroB:()=>YEAR,
+    intro:'Saisis l’adresse d’un blog propulsé par Ghost. On lit les articles de l’année et on en fait six cartes : ton rythme, ton genre, ton article le plus commenté, le mot que tu répètes le plus. Les cartes s’ouvrent dans la langue du blog, tu peux la changer en haut.',
+    placeholder:'tonblog.fr', siteLabel:'Adresse du blog', create:'Créer', try:'Pour essayer :',
+    note:'Seules les données publiques sont lues : articles, tags et nombre de commentaires. Les vues ne sont pas publiques, elles n’y sont donc pas.',
+    reading:h=>`Lecture de ${h}`, again:'← Autre blog', story:'Story', all:'Toutes', view:'Vue',
+    help:'Touche ou ← → · maintiens pour mettre en pause', prev:'Carte précédente', next:'Carte suivante', card:i=>`Carte ${i}`,
+    dl:'Télécharger le PNG', dlBusy:'Préparation…', dlDone:'Enregistré', dlErr:'Raté, réessaie',
+    err:{ empty:'Saisis l’adresse d’un blog.', invalid_url:'Ça ne ressemble pas à une adresse web.', blocked_url:'Cette adresse n’est pas accessible d’ici.',
+      not_found:'Cette adresse n’existe pas.', unreachable:'Impossible de joindre le site.', http_status:d=>`Le site a renvoyé une erreur (${d.status}).`,
+      not_ghost:'Ça ne ressemble pas à un site Ghost.', ghost_no_key:'C’est un site Ghost, mais sa clé de contenu publique n’est pas sur la page (la recherche est peut-être désactivée).',
+      no_posts:d=>`Aucun article publié en ${d.year}.`, too_large:'La réponse du site est trop lourde.', rate_limited:'Doucement, réessaie dans une minute.',
+      internal:'Quelque chose s’est mal passé.', network:'Impossible de joindre le serveur.' },
+  },
 };
+const LANG_CODES = Object.keys(T);
 const store = { get(){ try{ return localStorage.getItem('gu-lang'); }catch{ return null; } }, set(v){ try{ localStorage.setItem('gu-lang', v); }catch{} } };
-let UI = store.get() || ((navigator.languages||[navigator.language||'']).some(l=>/^tr\b/i.test(l)) ? 'tr' : 'en');
+const pickLang = tag => LANG_CODES.find(c => String(tag||'').toLowerCase().startsWith(c));
+const preferredUI = () => store.get() || (navigator.languages||[navigator.language||'']).map(pickLang).find(Boolean) || 'en';
+let UI = preferredUI();
 if (!T[UI]) UI = 'en';
 const t = (k, ...a) => { const v = T[UI][k]; return typeof v === 'function' ? v(...a) : v; };
 let lastErr = null;
@@ -265,7 +297,12 @@ function applyUI(){
   else document.title = `Ghost Unwrapped ${YEAR}`;
   if (lastErr) showErr(lastErr);
 }
-document.querySelectorAll('[data-lang]').forEach(b=>b.onclick=()=>{ UI = b.dataset.lang; store.set(UI); applyUI(); });
+// switching the site language also re-renders the cards in that language
+document.querySelectorAll('[data-lang]').forEach(b=>b.onclick=()=>{
+  UI = b.dataset.lang; store.set(UI);
+  if (view==='result' && lastData) show(lastData, UI, {idx:story.idx, mode:document.body.classList.contains('all')?'all':'story'});
+  else applyUI();
+});
 
 // ---------- ink shader ----------
 const FS = `precision highp float;
@@ -332,23 +369,23 @@ $('form').addEventListener('submit', e=>{ e.preventDefault(); load($('site').val
 document.querySelectorAll('[data-ex]').forEach(b=>b.onclick=()=>load(b.dataset.ex));
 $('again').onclick = ()=>{ history.pushState({}, '', location.pathname); toLand(); };
 addEventListener('popstate', ()=>{ const s=new URLSearchParams(location.search).get('site'); s ? load(s,false) : toLand(); });
-function toLand(){ view='land'; story=null; $('result').hidden=true; $('land').hidden=false; document.body.classList.remove('all'); document.title = `Ghost Unwrapped ${YEAR}`; $('site').focus(); }
+function toLand(){ view='land'; story=null; lastData=null; UI=preferredUI(); applyUI(); $('result').hidden=true; $('land').hidden=false; document.body.classList.remove('all'); document.title = `Ghost Unwrapped ${YEAR}`; $('site').focus(); }
 
 // ---------- card language (the blog's) ----------
 const PERSONA_KIND = [
-  ['thinker',  /görüş|fikir|deneme|opinion|essay|thought|comment|column|perspective/i],
-  ['maker',    /yazılım|kod|software|code|coding|dev|tech|engineer|program|web|ruby|rails|python|javascript|ai\b/i],
-  ['observer', /hayat|yaşam|kişisel|günlük|life|personal|diary|journal|notes?/i],
-  ['reader',   /kitap|okuma|book|read/i],
-  ['watcher',  /film|dizi|sinema|movie|tv|cinema|show/i],
-  ['reporter', /haber|gündem|news|report|politic/i],
+  ['thinker',  /görüş|fikir|deneme|opinion|essay|thought|comment|column|perspective|meinung|gedanke|kolumne|pensée|réflexion|chronique|tribune/i],
+  ['maker',    /yazılım|kod|software|code|coding|dev|tech|engineer|program|web|ruby|rails|python|javascript|ai\b|entwickl|logiciel|informatique/i],
+  ['observer', /hayat|yaşam|kişisel|günlük|life|personal|diary|journal|notes?|leben|persönlich|tagebuch|alltag|vie|personnel|quotidien|carnet/i],
+  ['reader',   /kitap|okuma|book|read|buch|bücher|lesen|livre|lecture/i],
+  ['watcher',  /film|dizi|sinema|movie|tv|cinema|show|kino|serie|cinéma|série/i],
+  ['reporter', /haber|gündem|news|report|politic|nachricht|politik|aktuell|actualité|politique|info/i],
 ];
 const CL = {
   tr: {
     months:['Ocak','Şubat','Mart','Nisan','Mayıs','Haziran','Temmuz','Ağustos','Eylül','Ekim','Kasım','Aralık'],
     days:['Pazar','Pazartesi','Salı','Çarşamba','Perşembe','Cuma','Cumartesi'],
     lower:s=>s.toLocaleLowerCase('tr'), and:a=>a.length>1 ? a.slice(0,-1).join(', ')+' ve '+a.at(-1) : (a[0]||''),
-    untagged:'Etiketsiz', card:i=>`Kart ${i}`,
+    card:i=>`Kart ${i}`, busiest:'En dolu ayın', monthLine:num=>`O ay ${num} yazı çıktı.`,
     ready:y=>`${y} özetin hazır`, posts:n=>`${n} yazı`, words:'kelime', min:'dk', reading:'okuma', rewind:'Gel, birlikte geri saralım.',
     youre:'Sen bir', writer:'yazarısın.', dayShare:(n,num,day)=>`${n} yazının ${num} tanesi ${day.toLocaleLowerCase('tr')} günü çıktı.`,
     streak:(s,w)=> s>1 ? `${s} hafta hiç aksatmadın.` : `Yılın ${w} haftasında yazdın.`,
@@ -365,7 +402,7 @@ const CL = {
     months:['January','February','March','April','May','June','July','August','September','October','November','December'],
     days:['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'],
     lower:s=>s.toLowerCase(), and:a=>a.length>1 ? a.slice(0,-1).join(', ')+' and '+a.at(-1) : (a[0]||''),
-    untagged:'Untagged', card:i=>`Card ${i}`,
+    card:i=>`Card ${i}`, busiest:'Your busiest month', monthLine:num=>`${num} posts that month.`,
     ready:y=>`Your ${y} is wrapped`, posts:n=>`${n} ${n===1?'post':'posts'}`, words:'words', min:'min', reading:'reading', rewind:'Let’s rewind.',
     youre:'You’re a', writer:'writer.', dayShare:(n,num,day)=>`${num} of your ${n} posts went out on a ${day}.`,
     streak:(s,w)=> s>1 ? `${s} weeks in a row, no gaps.` : `You wrote in ${w} weeks of the year.`,
@@ -378,19 +415,55 @@ const CL = {
     persona:(day,kind)=>`${day} ${({thinker:'thinker',maker:'maker',observer:'observer',reader:'reader',watcher:'watcher',reporter:'reporter'})[kind]||'storyteller'}`,
     L:{posts:'Posts',words:'Words',comments:'Comments',weeks:'Active weeks',genre:'Top genre',streak:'Streak'}, weeksN:n=>`${n} ${n===1?'week':'weeks'}`,
   },
+  de: {
+    months:['Januar','Februar','März','April','Mai','Juni','Juli','August','September','Oktober','November','Dezember'],
+    days:['Sonntag','Montag','Dienstag','Mittwoch','Donnerstag','Freitag','Samstag'],
+    lower:s=>s.toLowerCase(), and:a=>a.length>1 ? a.slice(0,-1).join(', ')+' und '+a.at(-1) : (a[0]||''),
+    card:i=>`Karte ${i}`, busiest:'Dein aktivster Monat', monthLine:num=>`${num} Beiträge in diesem Monat.`,
+    ready:y=>`Dein ${y} im Rückblick`, posts:n=>`${n} ${n===1?'Beitrag':'Beiträge'}`, words:'Wörter', min:'Min.', reading:'Lesezeit', rewind:'Spulen wir zurück.',
+    youre:'Du schreibst meistens am', writer:'', dayShare:(n,num,day)=>`${num} von ${n} Beiträgen erschienen an einem ${day}.`,
+    streak:(s,w)=> s>1 ? `${s} Wochen am Stück, ohne Pause.` : `Du hast in ${w} Wochen des Jahres geschrieben.`,
+    topGenre:'Dein Top-Genre', genreLine:(num,peaks,and)=>`${num} Beiträge. Aktivste${peaks.length>1?' Monate':'r Monat'}: ${and(peaks)}.`,
+    talked:'Dein meistdiskutierter Beitrag', longest:'Dein längster Beitrag des Jahres', comments:'Kommentare', totalComments:(c,k)=>`Insgesamt <span style="color:var(--acc)">${c} Kommentare</span> unter ${k} ${k===1?'Beitrag':'Beiträgen'}.`,
+    readLen:r=>`${r} Minuten Lesezeit.`,
+    saidMost:'Dein meistgesagtes Wort:', mostWord:'Dein häufigstes Wort:', times:num=>`${num} Mal.`, topics:l=>`Deine Themen: ${l}.`,
+    totalPre:'Dieses Jahr hast du', totalPost:'Wörter geschrieben.',
+    inYear:y=>`Dein ${y}:`,
+    persona:(day,kind)=>`${({thinker:'Gedanken',maker:'Code',observer:'Beobachtungen',reader:'Bücher',watcher:'Filme',reporter:'Nachrichten'})[kind]||'Geschichten'} am ${day}`,
+    L:{posts:'Beiträge',words:'Wörter',comments:'Kommentare',weeks:'Aktive Wochen',genre:'Top-Genre',streak:'Serie'}, weeksN:n=>`${n} ${n===1?'Woche':'Wochen'}`,
+  },
+  fr: {
+    months:['janvier','février','mars','avril','mai','juin','juillet','août','septembre','octobre','novembre','décembre'],
+    days:['dimanche','lundi','mardi','mercredi','jeudi','vendredi','samedi'],
+    lower:s=>s.toLowerCase(), and:a=>a.length>1 ? a.slice(0,-1).join(', ')+' et '+a.at(-1) : (a[0]||''),
+    card:i=>`Carte ${i}`, busiest:'Ton mois le plus chargé', monthLine:num=>`${num} articles ce mois-là.`,
+    ready:y=>`Ton ${y} en résumé`, posts:n=>`${n} article${n>1?'s':''}`, words:'mots', min:'min', reading:'de lecture', rewind:'On rembobine.',
+    youre:'Tu écris surtout le', writer:'', dayShare:(n,num,day)=>`${num} de tes ${n} articles sont sortis un ${day}.`,
+    streak:(s,w)=> s>1 ? `${s} semaines d’affilée, sans pause.` : `Tu as écrit pendant ${w} semaines de l’année.`,
+    topGenre:'Ton genre préféré', genreLine:(num,peaks,and)=>`${num} articles. ${peaks.length>1?'Mois les plus chargés':'Mois le plus chargé'} : ${and(peaks)}.`,
+    talked:'Ton article le plus commenté', longest:'Ton article le plus long de l’année', comments:'commentaires', totalComments:(c,k)=>`<span style="color:var(--acc)">${c} commentaires</span> au total, sur ${k} article${k>1?'s':''}.`,
+    readLen:r=>`${r} minutes de lecture.`,
+    saidMost:'Le mot que tu as le plus dit :', mostWord:'Ton mot le plus utilisé :', times:num=>`${num} fois.`, topics:l=>`Tes sujets : ${l}.`,
+    totalPre:'Cette année, tu as écrit', totalPost:'mots.',
+    inYear:y=>`En ${y}, tu étais`,
+    persona:(day,kind)=>`${({thinker:'philosophe',maker:'architecte',observer:'témoin',reader:'bibliophile',watcher:'cinéphile',reporter:'journaliste'})[kind]||'conteur'} du ${day}`,
+    L:{posts:'Articles',words:'Mots',comments:'Commentaires',weeks:'Semaines actives',genre:'Genre favori',streak:'Série'}, weeksN:n=>`${n} semaine${n>1?'s':''}`,
+  },
 };
+// the Ghost site's own language setting; if missing, the language most posts are in
 function blogLang(D){
-  const l = (D.site.locale||'').toLowerCase();
-  if (l) return l.startsWith('tr') ? 'tr' : 'en';
-  return D.posts.filter(p=>p.lang==='tr').length > D.posts.length/2 ? 'tr' : 'en';
+  if (D.site.locale) return pickLang(D.site.locale) || 'en';
+  const n = {}; D.posts.forEach(p=>n[p.lang]=(n[p.lang]||0)+1);
+  return pickLang(Object.entries(n).sort((a,b)=>b[1]-a[1])[0]?.[0]) || 'en';
 }
 
 // ---------- cards ----------
 const MARK = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path d="M4 12c0-4.4 3.6-8 8-8s8 3.6 8 8-3.6 8-8 8"/><path d="M8 12a4 4 0 1 1 4 4"/></svg>`;
 let story = null;
 
-function buildCards(D){
-  const lang = blogLang(D), L = CL[lang], fmt = fmtIn(lang);
+function buildCards(D, lang){
+  const L = CL[lang], fmt = fmtIn(lang);
+  const src = blogLang(D);   // words and tags are the blog's own, so they keep its casing rules (biraz → BİRAZ)
   const P = D.posts.slice().sort((a,b)=>a.date.localeCompare(b.date));
   const host = D.site.url.replace(/^https?:\/\//,'');
   const words = P.reduce((s,p)=>s+p.words,0), mins = P.reduce((s,p)=>s+p.reading,0);
@@ -399,7 +472,8 @@ function buildCards(D){
   const maxM = Math.max(...byMonth), peaks = byMonth.map((n,i)=>n===maxM?L.months[i]:null).filter(Boolean);
   const byDay = Array(7).fill(0); P.forEach(p=>byDay[new Date(p.date+'T12:00').getDay()]++);
   const topDay = byDay.indexOf(Math.max(...byDay)), day = L.days[topDay];
-  const tagC = {}; P.forEach(p=>{ const tg=p.tag==='—'?L.untagged:p.tag; tagC[tg]=(tagC[tg]||0)+1; });
+  // untagged posts still count everywhere else, they just don't make a genre
+  const tagC = {}; P.forEach(p=>{ if(p.tag && p.tag!=='—') tagC[p.tag]=(tagC[p.tag]||0)+1; });
   const tags = Object.entries(tagC).sort((a,b)=>b[1]-a[1]);
   const talked = P.filter(p=>p.comments>0).sort((a,b)=>b.comments-a.comments);
   const longest = P.slice().sort((a,b)=>b.words-a.words)[0];
@@ -407,7 +481,9 @@ function buildCards(D){
   const weeks = new Set(P.map(p=>wk(p.date)));
   let streak=0,cur=0,sEnd=0; for(let i=0;i<=53;i++){ if(weeks.has(i)){cur++; if(cur>streak){streak=cur;sEnd=i}} else cur=0; }
   const sStart = sEnd-streak+1;
-  const kind = (PERSONA_KIND.find(([,re])=>re.test(tags[0][0]))||[])[0];
+  const topTag = tags[0]?.[0] || null;
+  const months = byMonth.map((n,i)=>[L.months[i],n]).filter(m=>m[1]).sort((a,b)=>b[1]-a[1]);
+  const kind = topTag ? (PERSONA_KIND.find(([,re])=>re.test(topTag))||[])[0] : null;
   const persona = L.persona(day, kind);
   const word = D.fillers?.[0] || D.topWords?.[0] || null;
   const isFiller = !!D.fillers?.[0];
@@ -428,15 +504,15 @@ function buildCards(D){
    {pal:['#08120c','#1d6a3a','#c6f06a','#43c4ea'], acc:'#d4f58a', focus:[.5,.85], html:`
      <p class="say w in" style="--d:0">${L.youre}</p>
      <div class="mega flex in" style="--d:1;font-size:${day.length>8?13:15}cqw;margin:1cqw 0">${day}</div>
-     <p class="say w in" style="--d:2">${L.writer}</p>
+     ${L.writer?`<p class="say w in" style="--d:2">${L.writer}</p>`:''}
      <div class="weeks in" style="--d:3">${Array.from({length:52},(_,i)=>`<i style="--d:${i}" class="${weeks.has(i)?(streak>1&&i>=sStart&&i<=sEnd?'s':'y'):''}"></i>`).join('')}</div>
      <p class="say in" style="--d:4">${L.dayShare(P.length, num(byDay[topDay]), day)}</p>
      <p class="say w in" style="--d:5;margin-top:2cqw">${L.streak(streak, weeks.size)}</p>`},
    {pal:['#0f0c1c','#4d34b8','#c4b0ff','#ffd166'], acc:'#d8caff', focus:[.5,1.02], html:`
-     <p class="say w in" style="--d:0">${L.topGenre}</p>
-     <div class="mega flex in" style="--d:1;font-size:${tags[0][0].length>8?15:21}cqw;margin:2cqw 0">${esc(tags[0][0])}</div>
-     <p class="say in" style="--d:2">${L.genreLine(num(tags[0][1]), peaks, L.and)}</p>
-     <ol class="rank">${tags.slice(0,5).map(([tg,n],i)=>`<li class="in" style="--d:${i+3}"><span class="o">${i+1}</span><span class="t">${esc(tg)}</span><span class="c">${n}</span></li>`).join('')}</ol>`},
+     <p class="say w in" style="--d:0">${topTag?L.topGenre:L.busiest}</p>
+     <div class="mega flex in" lang="${topTag?src:lang}" style="--d:1;font-size:${(topTag||peaks[0]).length>8?15:21}cqw;margin:2cqw 0">${esc(topTag||peaks[0])}</div>
+     <p class="say in" style="--d:2">${topTag?L.genreLine(num(tags[0][1]), peaks, L.and):L.monthLine(num(maxM))}</p>
+     <ol class="rank">${(topTag?tags:months).slice(0,5).map(([tg,n],i)=>`<li class="in" style="--d:${i+3}"><span class="o">${i+1}</span><span class="t">${esc(tg)}</span><span class="c">${n}</span></li>`).join('')}</ol>`},
    {pal:['#180b13','#a52a62','#ff97c1','#ffb547'], acc:'#ffb0d0', focus:[.5,.7], html:`
      <p class="say w in" style="--d:0">${talked.length?L.talked:L.longest}</p>
      <div class="halo"></div>
@@ -452,7 +528,7 @@ function buildCards(D){
           <p class="say w in" style="--d:4">${L.readLen(featured.reading)}</p>`}`},
    {pal:['#0a1120','#1c4aa0','#79d3ff','#b4f0c6'], acc:'#9ee2ff', focus:[.5,.5], html: word ? `
      <p class="say w in" style="--d:0">${isFiller?L.saidMost:L.mostWord}</p>
-     <div class="mega flex word in" style="--d:1;font-size:${word[0].length>7?17:25}cqw">${esc(word[0])}</div>
+     <div class="mega flex word in" lang="${src}" style="--d:1;font-size:${word[0].length>7?17:25}cqw">${esc(word[0])}</div>
      <p class="say in" style="--d:2">${L.times(num(word[1]))}</p>
      ${others.length?`<div class="chips in" style="--d:3">${others.map(([w,n])=>`<span>${esc(w)}<b>${n}</b></span>`).join('')}</div>`:''}
      ${isFiller && D.topWords?.length?`<hr class="rule in" style="--d:4"><p class="say w in" style="--d:4">${L.topics(D.topWords.slice(0,4).map(w=>esc(w[0])).join(', '))}</p>`:''}`
@@ -464,7 +540,7 @@ function buildCards(D){
      <div class="grid2 in" style="--d:3">
        <div><span>${L.L.posts}</span><b>${fmt(P.length)}</b></div><div><span>${L.L.words}</span><b>${fmt(words)}</b></div>
        <div><span>${L.L.comments}</span><b>${D.commentsOn?fmt(comments):'—'}</b></div><div><span>${L.L.weeks}</span><b>${weeks.size}</b></div>
-       <div><span>${L.L.genre}</span><b>${esc(tags[0][0])}</b></div><div><span>${L.L.streak}</span><b>${L.weeksN(streak)}</b></div>
+       <div><span>${L.L.genre}</span><b>${esc(topTag||'—')}</b></div><div><span>${L.L.streak}</span><b>${L.weeksN(streak)}</b></div>
      </div>`},
   ];
   const html = cards.map((c,i)=>`<article class="card" lang="${lang}" style="--c0:${c.pal[0]};--c1:${c.pal[1]};--c3:${c.pal[3]};--acc:${c.acc}" data-i="${i}" aria-label="${L.card(i+1)}">
@@ -486,8 +562,11 @@ function counts(card){
   });
 }
 
-function show(D){
-  const {cards, html, title} = buildCards(D);
+let lastData = null;
+function show(D, lang = blogLang(D), keep = null){
+  lastData = D;
+  UI = lang;   // results page speaks the blog's language until the visitor picks another
+  const {cards, html, title} = buildCards(D, lang);
   const deck=$('deck'), ticks=$('ticks'), spread=$('spread');
   deck.innerHTML = `<button class="tap l" id="prev"></button><button class="tap r" id="next"></button>` + html;
   spread.innerHTML = html.replace(/<article /g,'<div class="cell"><article ').replace(/<\/article>/g,'</article><button class="dl" type="button" data-dl></button></div>');
@@ -502,7 +581,9 @@ function show(D){
   $('prev').onclick=()=>go(story.idx-1); $('next').onclick=()=>go(story.idx+1);
   tk.forEach((b,i)=>b.onclick=()=>go(i));
   view='result'; $('land').hidden=true; $('result').hidden=false;
-  applyUI(); mode(new URLSearchParams(location.search).get('view')==='all'?'all':'story'); if(!document.body.classList.contains('all')) go(0); scrollTo(0,0);
+  applyUI();
+  if (keep){ story.idx = keep.idx; mode(keep.mode); return; }
+  mode(new URLSearchParams(location.search).get('view')==='all'?'all':'story'); if(!document.body.classList.contains('all')) go(0); scrollTo(0,0);
 }
 const DUR=7500;
 function go(i){

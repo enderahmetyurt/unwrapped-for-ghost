@@ -59,9 +59,25 @@ async function safeFetch(url, { maxBytes = 6e6, json = false, binary = false } =
 }
 
 // ---------- Ghost data ----------
-const TR = /[çğıöşüÇĞİÖŞÜ]/g;
-const STOP = new Set(`ve bir bu da de için ile ama çok daha ne gibi olan en mi ki o şey her ben biz sen siz onlar kadar sonra şimdi var yok değil diye olarak bana beni benim bizim zaman hiç hem ya veya ise bile gerçekten aslında belki sadece şu nasıl neden çünkü olduğu oldu olur olsun olmak olduğunu kendi tüm bütün ilk iki yine artık önce böyle öyle bunu buna ancak aynı geliyor yeni fazla şeyi şeyler bence oluyor yapmak başka şekilde biri the a an and or of to in is it that for on with as this be are was i you we my not but at by from have has can if so they your what our do just more about all when there their one me how no up out like will would been than then also into only which some its it's i'm don't isn't here even most these those were them get got make much very really actually`.split(/\s+/));
-const FILL = ['biraz', 'zaten', 'aslında', 'gerçekten', 'sanki', 'yani', 'really', 'actually', 'basically', 'just'];
+const STOP = new Set(`ve bir bu da de için ile ama çok daha ne gibi olan en mi ki o şey her ben biz sen siz onlar kadar sonra şimdi var yok değil diye olarak bana beni benim bizim zaman hiç hem ya veya ise bile gerçekten aslında belki sadece şu nasıl neden çünkü olduğu oldu olur olsun olmak olduğunu kendi tüm bütün ilk iki yine artık önce böyle öyle bunu buna ancak aynı geliyor yeni fazla şeyi şeyler bence oluyor yapmak başka şekilde biri the a an and or of to in is it that for on with as this be are was i you we my not but at by from have has can if so they your what our do just more about all when there their one me how no up out like will would been than then also into only which some its it's i'm don't isn't here even most these those were them get got make much very really actually
+aber auch dass eine einen einem einer eines nicht noch sich sind wird wurde werden haben hatte habe mehr schon wenn weil oder dann denn doch diese dieser dieses diesem mich mein meine meinen ihre sein seine kann können muss immer wieder über unter nach durch gegen ohne beim zwischen sehr viel viele etwas alles alle nichts andere anderen hier dort heute also damit dabei dazu darauf jetzt waren wäre würde sollte ganz gibt geht machen gemacht selbst sondern bereits eigentlich wirklich einfach irgendwie
+avec dans pour plus mais tout tous toute toutes cette celle ceux sont était être avoir fait faire comme aussi bien très peut même encore leur leurs nous vous elle elles sans sous entre après avant depuis chez dont quand donc alors ainsi parce quoi notre votre autre autres rien chose choses moins beaucoup trop deux sera avait avaient c'est qu'il j'ai n'est vraiment juste`.split(/\s+/));
+// a few very common words per language, used to guess a post's language
+const LANG_HINTS = {
+  tr: new Set('ve bir bu için ile çok ama gibi daha olan değil'.split(' ')),
+  en: new Set('the and of to is that with for this was are'.split(' ')),
+  de: new Set('und der die das ist nicht ich mit auf ein eine'.split(' ')),
+  fr: new Set('le la les et des est une pas pour que du'.split(' ')),
+};
+function guessLang(txt) {
+  const ws = txt.toLowerCase().match(/[\p{L}]+/gu)?.slice(0, 600) || [];
+  const score = Object.fromEntries(Object.keys(LANG_HINTS).map(l => [l, 0]));
+  for (const w of ws) for (const l in LANG_HINTS) if (LANG_HINTS[l].has(w)) score[l]++;
+  const [best, n] = Object.entries(score).sort((a, b) => b[1] - a[1])[0];
+  return n ? best : 'en';
+}
+const FILL = ['biraz', 'zaten', 'aslında', 'gerçekten', 'sanki', 'yani', 'really', 'actually', 'basically', 'just',
+  'eigentlich', 'wirklich', 'halt', 'irgendwie', 'quasi', 'vraiment', 'franchement', 'carrément', 'bref', 'genre'];
 const attr = (html, name) => (html.match(new RegExp(`${name}="([^"]+)"`)) || [])[1];
 
 async function buildWrapped(input, year) {
@@ -105,12 +121,14 @@ async function buildWrapped(input, year) {
   const bump = (m, k) => m.set(k, (m.get(k) || 0) + 1);
   const out = posts.map(p => {
     const txt = (p.plaintext || '').replace(/\s+/g, ' ').trim();
-    const ws = txt.toLocaleLowerCase('tr').match(/[\p{L}']+/gu) || [];
+    const lang = guessLang(txt);
+    const ws = txt.toLocaleLowerCase(lang).match(/[\p{L}'’]+/gu) || [];
     for (const w of ws) { if (FILL.includes(w)) bump(fills, w); else if (w.length > 3 && !STOP.has(w)) bump(words, w); }
     return {
       title: p.title, url: p.url, date: p.published_at.slice(0, 10), reading: p.reading_time || 0, words: ws.length,
-      comments: counts[p.id] || 0, tag: p.tags?.[0]?.name || '—',
-      lang: (txt.match(TR) || []).length > txt.length * 0.005 ? 'tr' : 'en',
+      comments: counts[p.id] || 0, // first public tag; internal (#hash) tags and untagged posts get none
+      tag: (p.tags || []).find(t => t.visibility !== 'internal' && !t.name.startsWith('#'))?.name || null,
+      lang,
       lead: (txt.split(/(?<=[.!?])\s/)[0] || '').slice(0, 240), image: p.feature_image || null,
     };
   });
