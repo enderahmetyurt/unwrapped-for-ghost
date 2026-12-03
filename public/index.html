@@ -557,7 +557,7 @@ function counts(card){
   const fmt = cardFmt(card);
   card.querySelectorAll('[data-count]').forEach(n=>{
     const to=+n.dataset.count, s=performance.now();
-    const step=now=>{const k=Math.min(1,(now-s)/1200), e=1-Math.pow(1-k,4); n.textContent=fmt(Math.round(to*e)); if(k<1) requestAnimationFrame(step)};
+    const step=now=>{const k=Math.min(1,Math.max(0,(now-s)/1200)), e=1-Math.pow(1-k,4); n.textContent=fmt(Math.round(to*e)); if(k<1) requestAnimationFrame(step)};
     requestAnimationFrame(step);
   });
 }
