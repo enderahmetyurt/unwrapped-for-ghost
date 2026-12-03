@@ -204,7 +204,9 @@ body.all .spread{display:grid}
 </section>
 
 <script>
-const YEAR = String(new Date().getFullYear());
+// January and February still look back at the year that just ended
+const wrapYear = (d = new Date()) => String(d.getFullYear() - (d.getMonth() < 2 ? 1 : 0));
+const YEAR = wrapYear();
 const esc = s => String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const thumb = u => !u ? '' : '/api/img?u='+encodeURIComponent(u.includes('images.unsplash.com') ? u.replace(/w=\d+/,'w=600') : u.replace('/content/images/','/content/images/size/w600/'));
 const safeUrl = u => /^https?:\/\//i.test(u||'') ? u : '#';

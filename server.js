@@ -7,7 +7,8 @@ import { lookup } from 'node:dns/promises';
 import net from 'node:net';
 
 const PORT = +process.env.PORT || 3000;
-const DEFAULT_YEAR = String(new Date().getFullYear());
+// January and February still look back at the year that just ended
+const wrapYear = (d = new Date()) => String(d.getFullYear() - (d.getMonth() < 2 ? 1 : 0));
 const UA = 'GhostUnwrapped/1.0';
 const INDEX = new URL('./public/index.html', import.meta.url);
 
@@ -171,7 +172,7 @@ http.createServer(async (req, res) => {
     if (req.method !== 'GET') return send(res, 405, { error: 'method' });
     if (u.pathname === '/api/wrapped') {
       const ip = clientIp(req);
-      const year = /^20\d\d$/.test(u.searchParams.get('year') || '') ? u.searchParams.get('year') : DEFAULT_YEAR;
+      const year = /^20\d\d$/.test(u.searchParams.get('year') || '') ? u.searchParams.get('year') : wrapYear();
       const site = (u.searchParams.get('site') || '').trim().toLowerCase().replace(/\/+$/, '');
       const ck = `${site.replace(/^https:\/\//, '')}|${year}`, hit = cache.get(ck);
       if (hit && Date.now() - hit.at < TTL) return send(res, 200, hit.body, undefined, WRAPPED_CACHE);
