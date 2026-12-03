@@ -141,6 +141,9 @@ async function buildWrapped(input, year) {
 
 // ---------- tiny cache + rate limit ----------
 const cache = new Map(); const TTL = 6 * 3600e3;
+const pending = new Map();
+// browsers keep a result 10 min; a CDN in front (Cloudflare) may keep it 6 h and serve stale while refreshing
+const WRAPPED_CACHE = { 'cache-control': 'public, max-age=600, s-maxage=21600, stale-while-revalidate=86400' };
 const hits = new Map();
 function limited(ip, bucket = 'api', max = 15) {
   const k = bucket + '|' + ip, now = Date.now(), h = (hits.get(k) || []).filter(t => now - t < 60e3);
@@ -155,6 +158,8 @@ const STATIC = {
 const RASTER = /^image\/(jpeg|png|webp|avif|gif)\b/i;
 
 // ---------- server ----------
+// behind Cloudflare the visitor's address arrives in cf-connecting-ip
+const clientIp = req => req.headers['cf-connecting-ip'] || req.headers['x-forwarded-for']?.split(',')[0].trim() || req.socket.remoteAddress;
 const send = (res, status, body, type = 'application/json; charset=utf-8', extra = {}) => {
   res.writeHead(status, { 'content-type': type, 'x-content-type-options': 'nosniff', 'referrer-policy': 'no-referrer', ...extra });
   res.end(typeof body === 'string' ? body : JSON.stringify(body));
@@ -165,24 +170,30 @@ http.createServer(async (req, res) => {
   try {
     if (req.method !== 'GET') return send(res, 405, { error: 'method' });
     if (u.pathname === '/api/wrapped') {
-      const ip = req.headers['x-forwarded-for']?.split(',')[0].trim() || req.socket.remoteAddress;
+      const ip = clientIp(req);
       const year = /^20\d\d$/.test(u.searchParams.get('year') || '') ? u.searchParams.get('year') : DEFAULT_YEAR;
       const site = (u.searchParams.get('site') || '').trim().toLowerCase().replace(/\/+$/, '');
-      const ck = `${site}|${year}`, hit = cache.get(ck);
-      if (hit && Date.now() - hit.at < TTL) return send(res, 200, hit.data, undefined, { 'cache-control': 'public, max-age=600' });
-      if (limited(ip)) return send(res, 429, { error: 'rate_limited', message: 'Biraz yavaş, bir dakika sonra tekrar dene.' });
-      const data = await buildWrapped(site, year);
-      cache.set(ck, { at: Date.now(), data }); if (cache.size > 300) cache.delete(cache.keys().next().value);
-      return send(res, 200, data, undefined, { 'cache-control': 'public, max-age=600' });
+      const ck = `${site.replace(/^https:\/\//, '')}|${year}`, hit = cache.get(ck);
+      if (hit && Date.now() - hit.at < TTL) return send(res, 200, hit.body, undefined, WRAPPED_CACHE);
+      // many visitors opening the same new blog at once share one fetch
+      let job = pending.get(ck);
+      if (!job) {
+        if (limited(ip)) return send(res, 429, { error: 'rate_limited', message: 'Biraz yavaş, bir dakika sonra tekrar dene.' });
+        job = buildWrapped(site, year).then(data => JSON.stringify(data)).finally(() => pending.delete(ck));
+        pending.set(ck, job);
+      }
+      const body = await job;
+      cache.set(ck, { at: Date.now(), body }); if (cache.size > 300) cache.delete(cache.keys().next().value);
+      return send(res, 200, body, undefined, WRAPPED_CACHE);
     }
     if (u.pathname === '/api/img') {
       // same-origin image proxy so cards can be exported to PNG without tainting the canvas
-      const ip = req.headers['x-forwarded-for']?.split(',')[0].trim() || req.socket.remoteAddress;
+      const ip = clientIp(req);
       if (limited(ip, 'img', 150)) return send(res, 429, 'slow down', 'text/plain');
       let target; try { target = new URL(u.searchParams.get('u') || ''); } catch { return send(res, 400, 'bad url', 'text/plain'); }
       const r = await safeFetch(target, { binary: true, maxBytes: 8e6 });
       if (!r.ok || !RASTER.test(r.type)) return send(res, 415, 'not an image', 'text/plain');
-      res.writeHead(200, { 'content-type': r.type.split(';')[0], 'cache-control': 'public, max-age=86400', 'x-content-type-options': 'nosniff', 'content-security-policy': "default-src 'none'" });
+      res.writeHead(200, { 'content-type': r.type.split(';')[0], 'cache-control': 'public, max-age=604800, immutable', 'x-content-type-options': 'nosniff', 'content-security-policy': "default-src 'none'" });
       return res.end(r.buf);
     }
     if (STATIC[u.pathname]) {

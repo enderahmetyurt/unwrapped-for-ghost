@@ -369,7 +369,8 @@ async function load(site, push=true){
   $('go').disabled = true; $('site').value = site;
   msg(`<span class="dots">${esc(t('reading', site.replace(/^https?:\/\//,'')))}</span>`);
   try{
-    const r = await fetch(`/api/wrapped?site=${encodeURIComponent(site)}&year=${YEAR}`).catch(()=>null);
+    const key = site.toLowerCase().replace(/^https:\/\//,'').replace(/\/+$/,'');
+    const r = await fetch(`/api/wrapped?site=${encodeURIComponent(key)}&year=${YEAR}`).catch(()=>null);
     if(!r){ showErr({error:'network'}); return; }
     const data = await r.json().catch(()=>({error:'internal'}));
     if(!r.ok){ showErr(data); return; }
@@ -560,7 +561,7 @@ function buildCards(D, lang){
     <div class="sheet">
       <div class="pill">${esc(D.site.title)}</div>
       <div class="body">${c.html}</div>
-      <div class="foot"><span class="mark">${MARK}Unwrapped ’${String(D.year).slice(2)}</span><span class="url">${esc(host)}</span></div>
+      <div class="foot"><span class="url">${esc(host)}</span><span class="mark">${MARK}ghostunwrapped.com</span></div>
     </div></article>`).join('');
   return {cards, html, title:D.site.title};
 }
