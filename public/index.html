@@ -81,6 +81,12 @@ form button:disabled{opacity:.6;cursor:progress;transform:none}
 .dl svg{width:16px;height:16px}
 .dl[aria-busy=true]{opacity:.7;cursor:progress}
 .dl.err{border-color:#ffb0a0;color:#ffb0a0}
+.langs{display:flex;gap:2px;background:rgba(10,10,10,.45);border:1px solid rgba(246,241,234,.2);padding:2px;border-radius:99px}
+.langs button{border:0;background:none;color:var(--fg-2);font:700 12px var(--font);letter-spacing:.04em;padding:5px 9px;border-radius:99px;cursor:pointer}
+.langs button:hover{color:var(--fg)}
+.langs button[aria-pressed=true]{background:var(--fg);color:var(--room)}
+.land header .right{display:flex;align-items:center;gap:14px}
+.top .tools{display:flex;align-items:center;gap:8px;flex:none}
 .cell{display:flex;flex-direction:column;align-items:center;gap:10px}
 .cell .card{width:100%}
 .card.snap{opacity:1!important;visibility:visible!important;transform:none!important;transition:none!important}
@@ -152,7 +158,7 @@ form button:disabled{opacity:.6;cursor:progress;transform:none}
 .grid2 b{display:block;font-size:7cqw;font-weight:900;font-variation-settings:"wdth" 70;color:var(--acc);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .spread{display:none;max-width:1040px;margin:0 auto;padding:4px 16px 60px;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:20px}
 .spread .card{position:relative;aspect-ratio:9/16;width:100%}
-body.all .stage,body.all .help{display:none}
+body.all .stage,body.all .help,body.all .under{display:none}
 body.all .spread{display:grid}
 
 @media (prefers-reduced-motion:reduce){
@@ -165,26 +171,29 @@ body.all .spread{display:grid}
 
 <section class="land" id="land">
   <canvas id="landInk"></canvas>
-  <header><span>Ghost Unwrapped</span><a href="https://ghost.org" target="_blank" rel="noopener">Ghost nedir?</a></header>
+  <header><span>Ghost Unwrapped</span><div class="right"><a href="https://ghost.org" target="_blank" rel="noopener" data-t="whatGhost"></a><div class="langs" role="group" aria-label="Language"><button type="button" data-lang="tr">TR</button><button type="button" data-lang="en">EN</button></div></div></header>
   <div class="hero">
-    <h1>Blogunun<span id="heroYear"></span></h1>
-    <p>Ghost ile çalışan bir blogun adresini yaz. Yılın yazılarını okuyup altı karta dökelim: ritmin, türün, en çok konuşulan yazın, en çok tekrarladığın kelime.</p>
+    <h1><span id="heroA" style="display:inline;color:inherit"></span><span id="heroYear"></span></h1>
+    <p data-t="intro"></p>
     <form id="form" novalidate>
-      <input id="site" name="site" inputmode="url" autocomplete="url" spellcheck="false" placeholder="ornekblog.com" aria-label="Blog adresi" required>
-      <button id="go" type="submit">Oluştur</button>
+      <input id="site" name="site" inputmode="url" autocomplete="url" spellcheck="false" required>
+      <button id="go" type="submit" data-t="create"></button>
     </form>
-    <p class="hint">Denemek için: <button type="button" data-ex="enderahmetyurt.com">enderahmetyurt.com</button></p>
+    <p class="hint"><span data-t="try"></span> <button type="button" data-ex="enderahmetyurt.com">enderahmetyurt.com</button></p>
     <p class="msg" id="msg" role="status" aria-live="polite"></p>
   </div>
-  <footer>Sadece herkese açık veriler okunur: yazılar, etiketler, yorum sayıları. Görüntülenme sayıları herkese açık olmadığı için yok.</footer>
+  <footer data-t="note"></footer>
 </section>
 
 <section id="result" hidden>
   <div class="top">
-    <div class="who"><b id="who"></b><button class="again" id="again">← Başka blog</button></div>
-    <div class="seg" role="group" aria-label="Görünüm">
-      <button aria-pressed="true" data-m="story">Hikâye</button>
-      <button aria-pressed="false" data-m="all">Hepsi</button>
+    <div class="who"><b id="who"></b><button class="again" id="again" data-t="again"></button></div>
+    <div class="tools">
+      <div class="langs" role="group" aria-label="Language"><button type="button" data-lang="tr">TR</button><button type="button" data-lang="en">EN</button></div>
+      <div class="seg" role="group" id="segGroup">
+        <button aria-pressed="true" data-m="story" data-t="story"></button>
+        <button aria-pressed="false" data-m="all" data-t="all"></button>
+      </div>
     </div>
   </div>
   <div class="stage"><div class="story">
@@ -192,29 +201,73 @@ body.all .spread{display:grid}
     <div class="deck" id="deck"></div>
   </div></div>
   <div class="under"><button class="dl" id="dlNow" type="button"></button></div>
-  <p class="help">Dokun ya da ← → · basılı tut, dursun</p>
+  <p class="help" data-t="help"></p>
   <div class="spread" id="spread"></div>
 </section>
 
 <script>
 const YEAR = String(new Date().getFullYear());
-const fmt = n => n.toLocaleString('tr-TR');
-const MONL = ['Ocak','Şubat','Mart','Nisan','Mayıs','Haziran','Temmuz','Ağustos','Eylül','Ekim','Kasım','Aralık'];
-const DAY = ['Pazar','Pazartesi','Salı','Çarşamba','Perşembe','Cuma','Cumartesi'];
 const esc = s => String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
-const lower = s => s.toLocaleLowerCase('tr');
-const andList = a => a.length>1 ? a.slice(0,-1).join(', ')+' ve '+a.at(-1) : (a[0]||'');
 const thumb = u => !u ? '' : '/api/img?u='+encodeURIComponent(u.includes('images.unsplash.com') ? u.replace(/w=\d+/,'w=600') : u.replace('/content/images/','/content/images/size/w600/'));
 const safeUrl = u => /^https?:\/\//i.test(u||'') ? u : '#';
-// Turkish locative after a number: 2026'da, 2025'te, 2020'de
-const loc = n => { n=String(n); const d=n.at(-1), t=n.at(-2);
-  const one={1:'de',2:'de',3:'te',4:'te',5:'te',6:'da',7:'de',8:'de',9:'da'}, ten={1:'da',2:'de',3:'da',4:'ta',5:'de',6:'ta',7:'te',8:'de',9:'da',0:'de'};
-  return n+'’'+(d!=='0'?one[d]:ten[t]); };
-const poss = n => { n=String(n); const d=n.at(-1), t=n.at(-2);
-  const one={1:'i',2:'si',3:'ü',4:'ü',5:'i',6:'sı',7:'si',8:'i',9:'u'}, ten={1:'u',2:'si',3:'u',4:'ı',5:'si',6:'ı',7:'i',8:'i',9:'ı',0:'ü'};
-  return n+'’'+(d!=='0'?one[d]:ten[t]); };
 const hex = h => [1,3,5].map(i=>parseInt(h.slice(i,i+2),16)/255);
 const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const fmtIn = lang => n => n.toLocaleString(lang==='tr'?'tr-TR':'en-US');
+const cardFmt = el => fmtIn(el.closest('.card')?.lang || 'en');
+// Turkish suffixes after a number: 2026'da / 2026'sı
+const trSuffix = (n, one, ten) => { n=String(n); const d=n.at(-1), t=n.at(-2); return n+'’'+(d!=='0'?one[d]:ten[t]); };
+const loc = n => trSuffix(n, {1:'de',2:'de',3:'te',4:'te',5:'te',6:'da',7:'de',8:'de',9:'da'}, {1:'da',2:'de',3:'da',4:'ta',5:'de',6:'ta',7:'te',8:'de',9:'da',0:'de'});
+const poss = n => trSuffix(n, {1:'i',2:'si',3:'ü',4:'ü',5:'i',6:'sı',7:'si',8:'i',9:'u'}, {1:'u',2:'si',3:'u',4:'ı',5:'si',6:'ı',7:'i',8:'i',9:'ı',0:'ü'});
+
+// ---------- interface language (this site) ----------
+const T = {
+  tr: {
+    whatGhost:'Ghost nedir?', heroA:'Blogunun', heroB:()=>poss(YEAR),
+    intro:'Ghost ile çalışan bir blogun adresini yaz. Yılın yazılarını okuyup altı karta dökelim: ritmin, türün, en çok konuşulan yazın, en çok tekrarladığın kelime. Kartlar blogun kendi dilinde çıkar.',
+    placeholder:'ornekblog.com', siteLabel:'Blog adresi', create:'Oluştur', try:'Denemek için:',
+    note:'Sadece herkese açık veriler okunur: yazılar, etiketler, yorum sayıları. Görüntülenme sayıları herkese açık olmadığı için yok.',
+    reading:h=>`${h} okunuyor`, again:'← Başka blog', story:'Hikâye', all:'Hepsi', view:'Görünüm',
+    help:'Dokun ya da ← → · basılı tut, dursun', prev:'Önceki kart', next:'Sonraki kart', card:i=>`${i}. kart`,
+    dl:'PNG indir', dlBusy:'Hazırlanıyor…', dlDone:'İndirildi', dlErr:'Olmadı, tekrar dene',
+    err:{ empty:'Bir blog adresi yaz.', invalid_url:'Bu bir web adresine benzemiyor.', blocked_url:'Bu adrese erişilemez.',
+      not_found:'Bu adres bulunamadı.', unreachable:'Siteye ulaşılamadı.', http_status:d=>`Site ${d.status} hatası döndürdü.`,
+      not_ghost:'Bu bir Ghost sitesine benzemiyor.', ghost_no_key:'Bu bir Ghost sitesi ama herkese açık içerik anahtarı sayfada yok (site araması kapalı olabilir).',
+      no_posts:d=>`${d.year} yılında yayımlanmış yazı yok.`, too_large:'Site yanıtı çok büyük.', rate_limited:'Biraz yavaş, bir dakika sonra tekrar dene.',
+      internal:'Bir şeyler ters gitti.', network:'Sunucuya ulaşılamadı.' },
+  },
+  en: {
+    whatGhost:'What’s Ghost?', heroA:'Your blog’s', heroB:()=>YEAR,
+    intro:'Enter the address of any blog that runs on Ghost. We read the year’s posts and turn them into six cards: your rhythm, your genre, your most-discussed post, the word you repeat most. Cards come out in the blog’s own language.',
+    placeholder:'yourblog.com', siteLabel:'Blog address', create:'Create', try:'Try it with',
+    note:'Only public data is read: posts, tags and comment counts. View counts aren’t public, so they aren’t here.',
+    reading:h=>`Reading ${h}`, again:'← Another blog', story:'Story', all:'All', view:'View',
+    help:'Tap or use ← → · hold to pause', prev:'Previous card', next:'Next card', card:i=>`Card ${i}`,
+    dl:'Download PNG', dlBusy:'Preparing…', dlDone:'Saved', dlErr:'Didn’t work, try again',
+    err:{ empty:'Enter a blog address.', invalid_url:'That doesn’t look like a web address.', blocked_url:'That address can’t be reached from here.',
+      not_found:'That address doesn’t exist.', unreachable:'Couldn’t reach the site.', http_status:d=>`The site returned an error (${d.status}).`,
+      not_ghost:'That doesn’t look like a Ghost site.', ghost_no_key:'This is a Ghost site, but its public content key isn’t on the page (site search may be turned off).',
+      no_posts:d=>`No posts were published in ${d.year}.`, too_large:'The site’s response is too large.', rate_limited:'Slow down a little, try again in a minute.',
+      internal:'Something went wrong.', network:'Couldn’t reach the server.' },
+  },
+};
+const store = { get(){ try{ return localStorage.getItem('gu-lang'); }catch{ return null; } }, set(v){ try{ localStorage.setItem('gu-lang', v); }catch{} } };
+let UI = store.get() || ((navigator.languages||[navigator.language||'']).some(l=>/^tr\b/i.test(l)) ? 'tr' : 'en');
+if (!T[UI]) UI = 'en';
+const t = (k, ...a) => { const v = T[UI][k]; return typeof v === 'function' ? v(...a) : v; };
+let lastErr = null;
+function applyUI(){
+  document.documentElement.lang = UI;
+  document.querySelectorAll('[data-t]').forEach(el=>el.textContent = t(el.dataset.t));
+  $('heroA').textContent = t('heroA'); $('heroYear').textContent = t('heroB');
+  $('site').placeholder = t('placeholder'); $('site').setAttribute('aria-label', t('siteLabel'));
+  $('segGroup').setAttribute('aria-label', t('view'));
+  document.querySelectorAll('[data-lang]').forEach(b=>b.setAttribute('aria-pressed', b.dataset.lang===UI));
+  document.querySelectorAll('.dl').forEach(b=>{ if(b.getAttribute('aria-busy')!=='true'){ b.innerHTML = DL_LABEL(); } });
+  if (story) { $('prev').setAttribute('aria-label', t('prev')); $('next').setAttribute('aria-label', t('next')); story.tk.forEach((b,i)=>b.setAttribute('aria-label', t('card', i+1))); }
+  else document.title = `Ghost Unwrapped ${YEAR}`;
+  if (lastErr) showErr(lastErr);
+}
+document.querySelectorAll('[data-lang]').forEach(b=>b.onclick=()=>{ UI = b.dataset.lang; store.set(UI); applyUI(); });
 
 // ---------- ink shader ----------
 const FS = `precision highp float;
@@ -258,113 +311,165 @@ function ink(cv, pal, focus, seed, reach=.78, scale=.6){
 
 // ---------- landing ----------
 const $ = id => document.getElementById(id);
-$('heroYear').textContent = poss(YEAR);
-document.title = `Ghost Unwrapped ${YEAR}`;
 const landDraw = ink($('landInk'), ['#120a0d','#7a2633','#ff8a66','#68e0cc'], [.78,.55], 4.1, 1.05, .45);
 let view = 'land';
-const msg = (t, err) => { $('msg').innerHTML = t; $('msg').className = 'msg'+(err?' err':''); };
+const msg = (h, err) => { $('msg').innerHTML = h; $('msg').className = 'msg'+(err?' err':''); };
+function showErr(e){ lastErr = e; const m = T[UI].err[e.error]; msg(esc(typeof m==='function' ? m(e) : (m || e.message || T[UI].err.internal)), true); }
 
 async function load(site, push=true){
-  site = site.trim(); if(!site){ msg('Bir blog adresi yaz.', true); $('site').focus(); return; }
+  site = site.trim(); lastErr = null;
+  if(!site){ showErr({error:'empty'}); $('site').focus(); return; }
   $('go').disabled = true; $('site').value = site;
-  msg(`<span class="dots">${esc(site.replace(/^https?:\/\//,''))} okunuyor</span>`);
+  msg(`<span class="dots">${esc(t('reading', site.replace(/^https?:\/\//,'')))}</span>`);
   try{
-    const r = await fetch(`/api/wrapped?site=${encodeURIComponent(site)}&year=${YEAR}`);
-    const data = await r.json().catch(()=>({message:'Sunucudan yanıt alınamadı.'}));
-    if(!r.ok) throw new Error(data.message || 'Bir şeyler ters gitti.');
+    const r = await fetch(`/api/wrapped?site=${encodeURIComponent(site)}&year=${YEAR}`).catch(()=>null);
+    if(!r){ showErr({error:'network'}); return; }
+    const data = await r.json().catch(()=>({error:'internal'}));
+    if(!r.ok){ showErr(data); return; }
     if(push) history.pushState({site}, '', `?site=${encodeURIComponent(site.replace(/^https?:\/\//,'').replace(/\/+$/,''))}`);
     msg(''); show(data);
-  }catch(e){ msg(esc(e.message), true); }
-  finally{ $('go').disabled = false; }
+  } finally { $('go').disabled = false; }
 }
 $('form').addEventListener('submit', e=>{ e.preventDefault(); load($('site').value); });
 document.querySelectorAll('[data-ex]').forEach(b=>b.onclick=()=>load(b.dataset.ex));
 $('again').onclick = ()=>{ history.pushState({}, '', location.pathname); toLand(); };
 addEventListener('popstate', ()=>{ const s=new URLSearchParams(location.search).get('site'); s ? load(s,false) : toLand(); });
-function toLand(){ view='land'; $('result').hidden=true; $('land').hidden=false; document.body.classList.remove('all'); $('site').focus(); }
+function toLand(){ view='land'; story=null; $('result').hidden=true; $('land').hidden=false; document.body.classList.remove('all'); document.title = `Ghost Unwrapped ${YEAR}`; $('site').focus(); }
+
+// ---------- card language (the blog's) ----------
+const PERSONA_KIND = [
+  ['thinker',  /görüş|fikir|deneme|opinion|essay|thought|comment|column|perspective/i],
+  ['maker',    /yazılım|kod|software|code|coding|dev|tech|engineer|program|web|ruby|rails|python|javascript|ai\b/i],
+  ['observer', /hayat|yaşam|kişisel|günlük|life|personal|diary|journal|notes?/i],
+  ['reader',   /kitap|okuma|book|read/i],
+  ['watcher',  /film|dizi|sinema|movie|tv|cinema|show/i],
+  ['reporter', /haber|gündem|news|report|politic/i],
+];
+const CL = {
+  tr: {
+    months:['Ocak','Şubat','Mart','Nisan','Mayıs','Haziran','Temmuz','Ağustos','Eylül','Ekim','Kasım','Aralık'],
+    days:['Pazar','Pazartesi','Salı','Çarşamba','Perşembe','Cuma','Cumartesi'],
+    lower:s=>s.toLocaleLowerCase('tr'), and:a=>a.length>1 ? a.slice(0,-1).join(', ')+' ve '+a.at(-1) : (a[0]||''),
+    untagged:'Etiketsiz', card:i=>`Kart ${i}`,
+    ready:y=>`${y} özetin hazır`, posts:n=>`${n} yazı`, words:'kelime', min:'dk', reading:'okuma', rewind:'Gel, birlikte geri saralım.',
+    youre:'Sen bir', writer:'yazarısın.', dayShare:(n,num,day)=>`${n} yazının ${num} tanesi ${day.toLocaleLowerCase('tr')} günü çıktı.`,
+    streak:(s,w)=> s>1 ? `${s} hafta hiç aksatmadın.` : `Yılın ${w} haftasında yazdın.`,
+    topGenre:'En çok yazdığın tür', genreLine:(num,peaks,and)=>`${num} yazı. En dolu ay${peaks.length>1?'lar':''}: ${and(peaks)}.`,
+    talked:'En çok konuşulan yazın', longest:'Yılın en uzun yazısı', comments:'yorum', totalComments:(c,k)=>`Toplamda <span style="color:var(--acc)">${c} yorum</span>, ${k} yazının altında.`,
+    readLen:r=>`${r} dakikalık bir okuma.`,
+    saidMost:'Bu yıl en çok şunu dedin:', mostWord:'En çok yazdığın kelime:', times:num=>`Tam ${num} kez.`, topics:l=>`Konuların: ${l}.`,
+    totalPre:'Bu yıl toplam', totalPost:'kelime yazdın.',
+    inYear:y=>`${loc(y)} sen bir`,
+    persona:(day,kind)=>`${day} ${({thinker:'düşünürü',maker:'zanaatkârı',observer:'gözlemcisi',reader:'okuru',watcher:'izleyicisi',reporter:'muhabiri'})[kind]||'anlatıcısı'}`,
+    L:{posts:'Yazı',words:'Kelime',comments:'Yorum',weeks:'Aktif hafta',genre:'Favori tür',streak:'Seri'}, weeksN:n=>`${n} hafta`,
+  },
+  en: {
+    months:['January','February','March','April','May','June','July','August','September','October','November','December'],
+    days:['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'],
+    lower:s=>s.toLowerCase(), and:a=>a.length>1 ? a.slice(0,-1).join(', ')+' and '+a.at(-1) : (a[0]||''),
+    untagged:'Untagged', card:i=>`Card ${i}`,
+    ready:y=>`Your ${y} is wrapped`, posts:n=>`${n} ${n===1?'post':'posts'}`, words:'words', min:'min', reading:'reading', rewind:'Let’s rewind.',
+    youre:'You’re a', writer:'writer.', dayShare:(n,num,day)=>`${num} of your ${n} posts went out on a ${day}.`,
+    streak:(s,w)=> s>1 ? `${s} weeks in a row, no gaps.` : `You wrote in ${w} weeks of the year.`,
+    topGenre:'Your top genre', genreLine:(num,peaks,and)=>`${num} posts. Busiest month${peaks.length>1?'s':''}: ${and(peaks)}.`,
+    talked:'Your most-discussed post', longest:'Your longest post of the year', comments:'comments', totalComments:(c,k)=>`<span style="color:var(--acc)">${c} comments</span> in total, across ${k} ${k===1?'post':'posts'}.`,
+    readLen:r=>`A ${r}-minute read.`,
+    saidMost:'The word you said most:', mostWord:'Your most-used word:', times:num=>`${num} times.`, topics:l=>`Your topics: ${l}.`,
+    totalPre:'This year you wrote', totalPost:'words.',
+    inYear:y=>`In ${y} you were a`,
+    persona:(day,kind)=>`${day} ${({thinker:'thinker',maker:'maker',observer:'observer',reader:'reader',watcher:'watcher',reporter:'reporter'})[kind]||'storyteller'}`,
+    L:{posts:'Posts',words:'Words',comments:'Comments',weeks:'Active weeks',genre:'Top genre',streak:'Streak'}, weeksN:n=>`${n} ${n===1?'week':'weeks'}`,
+  },
+};
+function blogLang(D){
+  const l = (D.site.locale||'').toLowerCase();
+  if (l) return l.startsWith('tr') ? 'tr' : 'en';
+  return D.posts.filter(p=>p.lang==='tr').length > D.posts.length/2 ? 'tr' : 'en';
+}
 
 // ---------- cards ----------
 const MARK = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path d="M4 12c0-4.4 3.6-8 8-8s8 3.6 8 8-3.6 8-8 8"/><path d="M8 12a4 4 0 1 1 4 4"/></svg>`;
 let story = null;
 
 function buildCards(D){
+  const lang = blogLang(D), L = CL[lang], fmt = fmtIn(lang);
   const P = D.posts.slice().sort((a,b)=>a.date.localeCompare(b.date));
   const host = D.site.url.replace(/^https?:\/\//,'');
   const words = P.reduce((s,p)=>s+p.words,0), mins = P.reduce((s,p)=>s+p.reading,0);
   const comments = P.reduce((s,p)=>s+p.comments,0);
   const byMonth = Array(12).fill(0); P.forEach(p=>byMonth[+p.date.slice(5,7)-1]++);
-  const maxM = Math.max(...byMonth), peaks = byMonth.map((n,i)=>n===maxM?MONL[i]:null).filter(Boolean);
+  const maxM = Math.max(...byMonth), peaks = byMonth.map((n,i)=>n===maxM?L.months[i]:null).filter(Boolean);
   const byDay = Array(7).fill(0); P.forEach(p=>byDay[new Date(p.date+'T12:00').getDay()]++);
-  const topDay = byDay.indexOf(Math.max(...byDay));
-  const tagC = {}; P.forEach(p=>{ const t=p.tag==='—'?'Etiketsiz':p.tag; tagC[t]=(tagC[t]||0)+1; });
+  const topDay = byDay.indexOf(Math.max(...byDay)), day = L.days[topDay];
+  const tagC = {}; P.forEach(p=>{ const tg=p.tag==='—'?L.untagged:p.tag; tagC[tg]=(tagC[tg]||0)+1; });
   const tags = Object.entries(tagC).sort((a,b)=>b[1]-a[1]);
   const talked = P.filter(p=>p.comments>0).sort((a,b)=>b.comments-a.comments);
   const longest = P.slice().sort((a,b)=>b.words-a.words)[0];
-  const wk = d => { const t=new Date(d+'T12:00'), y=new Date(t.getFullYear(),0,1); return Math.floor(((t-y)/864e5 + y.getDay())/7); };
+  const wk = d => { const x=new Date(d+'T12:00'), y=new Date(x.getFullYear(),0,1); return Math.floor(((x-y)/864e5 + y.getDay())/7); };
   const weeks = new Set(P.map(p=>wk(p.date)));
   let streak=0,cur=0,sEnd=0; for(let i=0;i<=53;i++){ if(weeks.has(i)){cur++; if(cur>streak){streak=cur;sEnd=i}} else cur=0; }
   const sStart = sEnd-streak+1;
-  const PERSONA = {'Görüş':'düşünürü','Yazılım':'zanaatkârı','Hayat':'gözlemcisi','Kitap':'okuru','Film/Dizi':'izleyicisi'};
-  const persona = `${DAY[topDay]} ${PERSONA[tags[0][0]]||'anlatıcısı'}`;
+  const kind = (PERSONA_KIND.find(([,re])=>re.test(tags[0][0]))||[])[0];
+  const persona = L.persona(day, kind);
   const word = D.fillers?.[0] || D.topWords?.[0] || null;
   const isFiller = !!D.fillers?.[0];
   const others = (isFiller ? D.fillers.slice(1) : (D.topWords||[]).slice(1,4));
   const featured = talked[0] || longest;
   const imgs = P.filter(p=>p.image).slice(-10);
-  const streakLine = streak>1 ? `${streak} hafta hiç aksatmadın.` : `Yılın ${weeks.size} haftasında yazdın.`;
+  const num = (n, extra='') => `<span class="num" data-count="${n}"${extra}>0</span>`;
 
   const cards = [
    {pal:['#160b0e','#7a2633','#ff8a66','#68e0cc'], acc:'#ffb59c', focus:[.5,.52], html:`
-     <p class="say in" style="--d:0">${D.year} özetin hazır</p>
+     <p class="say in" style="--d:0">${L.ready(D.year)}</p>
      <div class="stack">
-       <div class="mega flex in" style="--d:1">${P.length} yazı</div>
-       <div class="mega flex in" style="--d:2">${fmt(words)}<small>kelime</small></div>
-       <div class="mega flex in" style="--d:3">${fmt(mins)} dk<small>okuma</small></div>
+       <div class="mega flex in" style="--d:1">${L.posts(P.length)}</div>
+       <div class="mega flex in" style="--d:2">${fmt(words)}<small>${L.words}</small></div>
+       <div class="mega flex in" style="--d:3">${fmt(mins)} ${L.min}<small>${L.reading}</small></div>
      </div>
-     <p class="say w in" style="--d:4">Gel, birlikte geri saralım.</p>`},
+     <p class="say w in" style="--d:4">${L.rewind}</p>`},
    {pal:['#08120c','#1d6a3a','#c6f06a','#43c4ea'], acc:'#d4f58a', focus:[.5,.85], html:`
-     <p class="say w in" style="--d:0">Sen bir</p>
-     <div class="mega flex in" style="--d:1;font-size:15cqw;margin:1cqw 0">${DAY[topDay]}</div>
-     <p class="say w in" style="--d:2">yazarısın.</p>
+     <p class="say w in" style="--d:0">${L.youre}</p>
+     <div class="mega flex in" style="--d:1;font-size:${day.length>8?13:15}cqw;margin:1cqw 0">${day}</div>
+     <p class="say w in" style="--d:2">${L.writer}</p>
      <div class="weeks in" style="--d:3">${Array.from({length:52},(_,i)=>`<i style="--d:${i}" class="${weeks.has(i)?(streak>1&&i>=sStart&&i<=sEnd?'s':'y'):''}"></i>`).join('')}</div>
-     <p class="say in" style="--d:4">${P.length} yazının <span class="num" data-count="${byDay[topDay]}">0</span> tanesi ${lower(DAY[topDay])} günü çıktı.</p>
-     <p class="say w in" style="--d:5;margin-top:2cqw">${streakLine}</p>`},
+     <p class="say in" style="--d:4">${L.dayShare(P.length, num(byDay[topDay]), day)}</p>
+     <p class="say w in" style="--d:5;margin-top:2cqw">${L.streak(streak, weeks.size)}</p>`},
    {pal:['#0f0c1c','#4d34b8','#c4b0ff','#ffd166'], acc:'#d8caff', focus:[.5,1.02], html:`
-     <p class="say w in" style="--d:0">En çok yazdığın tür</p>
+     <p class="say w in" style="--d:0">${L.topGenre}</p>
      <div class="mega flex in" style="--d:1;font-size:${tags[0][0].length>8?15:21}cqw;margin:2cqw 0">${esc(tags[0][0])}</div>
-     <p class="say in" style="--d:2"><span class="num" data-count="${tags[0][1]}">0</span> yazı. En dolu ay${peaks.length>1?'lar':''}: ${andList(peaks)}.</p>
-     <ol class="rank">${tags.slice(0,5).map(([t,n],i)=>`<li class="in" style="--d:${i+3}"><span class="o">${i+1}</span><span class="t">${esc(t)}</span><span class="c">${n}</span></li>`).join('')}</ol>`},
+     <p class="say in" style="--d:2">${L.genreLine(num(tags[0][1]), peaks, L.and)}</p>
+     <ol class="rank">${tags.slice(0,5).map(([tg,n],i)=>`<li class="in" style="--d:${i+3}"><span class="o">${i+1}</span><span class="t">${esc(tg)}</span><span class="c">${n}</span></li>`).join('')}</ol>`},
    {pal:['#180b13','#a52a62','#ff97c1','#ffb547'], acc:'#ffb0d0', focus:[.5,.7], html:`
-     <p class="say w in" style="--d:0">${talked.length?'En çok konuşulan yazın':'Yılın en uzun yazısı'}</p>
+     <p class="say w in" style="--d:0">${talked.length?L.talked:L.longest}</p>
      <div class="halo"></div>
      <div class="frame in" style="--d:1">${featured.image?`<img src="${esc(thumb(featured.image))}" alt="" loading="lazy" referrerpolicy="no-referrer">`:`<div class="ph">${esc(featured.title.trim()[0]||'·')}</div>`}</div>
      <a class="title in" style="--d:2" href="${esc(safeUrl(featured.url))}" target="_blank" rel="noopener">${esc(featured.title)}</a>
      <hr class="rule in" style="--d:3">
      ${talked.length
-       ? `<div class="count in" style="--d:3"><span class="num" data-count="${featured.comments}">0</span><span class="say w">yorum</span></div>
+       ? `<div class="count in" style="--d:3">${num(featured.comments)}<span class="say w">${L.comments}</span></div>
           <hr class="rule in" style="--d:4">
-          <p class="say w in" style="--d:4">Toplamda <span style="color:var(--acc)">${comments} yorum</span>, ${talked.length} yazının altında.</p>`
-       : `<div class="count in" style="--d:3"><span class="num" data-count="${featured.words}">0</span><span class="say w">kelime</span></div>
+          <p class="say w in" style="--d:4">${L.totalComments(comments, talked.length)}</p>`
+       : `<div class="count in" style="--d:3">${num(featured.words)}<span class="say w">${L.words}</span></div>
           <hr class="rule in" style="--d:4">
-          <p class="say w in" style="--d:4">${featured.reading} dakikalık bir okuma.</p>`}`},
+          <p class="say w in" style="--d:4">${L.readLen(featured.reading)}</p>`}`},
    {pal:['#0a1120','#1c4aa0','#79d3ff','#b4f0c6'], acc:'#9ee2ff', focus:[.5,.5], html: word ? `
-     <p class="say w in" style="--d:0">${isFiller?'Bu yıl en çok şunu dedin:':'En çok yazdığın kelime:'}</p>
+     <p class="say w in" style="--d:0">${isFiller?L.saidMost:L.mostWord}</p>
      <div class="mega flex word in" style="--d:1;font-size:${word[0].length>7?17:25}cqw">${esc(word[0])}</div>
-     <p class="say in" style="--d:2">Tam <span class="num" data-count="${word[1]}">0</span> kez.</p>
+     <p class="say in" style="--d:2">${L.times(num(word[1]))}</p>
      ${others.length?`<div class="chips in" style="--d:3">${others.map(([w,n])=>`<span>${esc(w)}<b>${n}</b></span>`).join('')}</div>`:''}
-     ${isFiller && D.topWords?.length?`<hr class="rule in" style="--d:4"><p class="say w in" style="--d:4">Konuların: ${D.topWords.slice(0,4).map(w=>esc(w[0])).join(', ')}.</p>`:''}`
-     : `<p class="say w in" style="--d:0">Bu yıl toplam</p><div class="mega flex word in" style="--d:1">${fmt(words)}</div><p class="say in" style="--d:2">kelime yazdın.</p>`},
+     ${isFiller && D.topWords?.length?`<hr class="rule in" style="--d:4"><p class="say w in" style="--d:4">${L.topics(D.topWords.slice(0,4).map(w=>esc(w[0])).join(', '))}</p>`:''}`
+     : `<p class="say w in" style="--d:0">${L.totalPre}</p><div class="mega flex word in" style="--d:1">${fmt(words)}</div><p class="say in" style="--d:2">${L.totalPost}</p>`},
    {pal:['#121014','#e0525b','#ffd166','#73d2ff'], acc:'#ffe08a', focus:[.5,.9], html:`
      ${imgs.length>=4?`<div class="strip in" style="--d:0"><div>${[...imgs,...imgs].map(p=>`<img src="${esc(thumb(p.image))}" alt="" loading="lazy" referrerpolicy="no-referrer">`).join('')}</div></div>`:''}
-     <p class="say w in" style="--d:1">${loc(D.year)} sen bir</p>
+     <p class="say w in" style="--d:1">${L.inYear(D.year)}</p>
      <div class="mega flex persona in" style="--d:2">${persona}</div>
      <div class="grid2 in" style="--d:3">
-       <div><span>Yazı</span><b>${P.length}</b></div><div><span>Kelime</span><b>${fmt(words)}</b></div>
-       <div><span>Yorum</span><b>${D.commentsOn?comments:'—'}</b></div><div><span>Aktif hafta</span><b>${weeks.size}</b></div>
-       <div><span>Favori tür</span><b>${esc(tags[0][0])}</b></div><div><span>Seri</span><b>${streak} hafta</b></div>
+       <div><span>${L.L.posts}</span><b>${fmt(P.length)}</b></div><div><span>${L.L.words}</span><b>${fmt(words)}</b></div>
+       <div><span>${L.L.comments}</span><b>${D.commentsOn?fmt(comments):'—'}</b></div><div><span>${L.L.weeks}</span><b>${weeks.size}</b></div>
+       <div><span>${L.L.genre}</span><b>${esc(tags[0][0])}</b></div><div><span>${L.L.streak}</span><b>${L.weeksN(streak)}</b></div>
      </div>`},
   ];
-  const html = cards.map((c,i)=>`<article class="card" style="--c0:${c.pal[0]};--c1:${c.pal[1]};--c3:${c.pal[3]};--acc:${c.acc}" data-i="${i}" aria-label="Kart ${i+1}">
+  const html = cards.map((c,i)=>`<article class="card" lang="${lang}" style="--c0:${c.pal[0]};--c1:${c.pal[1]};--c3:${c.pal[3]};--acc:${c.acc}" data-i="${i}" aria-label="${L.card(i+1)}">
     <canvas></canvas>
     <div class="sheet">
       <div class="pill">${esc(D.site.title)}</div>
@@ -375,6 +480,7 @@ function buildCards(D){
 }
 
 function counts(card){
+  const fmt = cardFmt(card);
   card.querySelectorAll('[data-count]').forEach(n=>{
     const to=+n.dataset.count, s=performance.now();
     const step=now=>{const k=Math.min(1,(now-s)/1200), e=1-Math.pow(1-k,4); n.textContent=fmt(Math.round(to*e)); if(k<1) requestAnimationFrame(step)};
@@ -385,20 +491,20 @@ function counts(card){
 function show(D){
   const {cards, html, title} = buildCards(D);
   const deck=$('deck'), ticks=$('ticks'), spread=$('spread');
-  deck.innerHTML = `<button class="tap l" id="prev" aria-label="Önceki kart"></button><button class="tap r" id="next" aria-label="Sonraki kart"></button>` + html;
+  deck.innerHTML = `<button class="tap l" id="prev"></button><button class="tap r" id="next"></button>` + html;
   spread.innerHTML = html.replace(/<article /g,'<div class="cell"><article ').replace(/<\/article>/g,'</article><button class="dl" type="button" data-dl></button></div>');
-  spread.querySelectorAll('[data-dl]').forEach(b=>{ b.innerHTML=DL_LABEL; b.onclick=()=>exportCard(b.previousElementSibling,b); });
-  ticks.innerHTML = cards.map((_,i)=>`<button aria-label="${i+1}. kart"></button>`).join('');
+  spread.querySelectorAll('[data-dl]').forEach(b=>{ b.onclick=()=>exportCard(b.previousElementSibling,b); });
+  ticks.innerHTML = cards.map(()=>`<button></button>`).join('');
   $('who').textContent = title;
   document.title = `${title} · Unwrapped ${D.year}`;
   const els=[...deck.querySelectorAll('.card')], all=[...spread.querySelectorAll('.card')], tk=[...ticks.children];
   const drawers = new Map([...els,...all].map(el=>{ const c=cards[+el.dataset.i]; return [el, ink(el.querySelector('canvas'), c.pal, c.focus, +el.dataset.i*3.7+1.3)]; }));
   story = {els, all, tk, drawers, idx:0, t0:performance.now(), spent:0, held:false, host:D.site.url.replace(/^https?:\/\//,'').replace(/[^a-z0-9.-]+/gi,'-'), year:D.year};
-  $('dlNow').innerHTML = DL_LABEL; $('dlNow').classList.remove('err');
+  $('dlNow').classList.remove('err');
   $('prev').onclick=()=>go(story.idx-1); $('next').onclick=()=>go(story.idx+1);
   tk.forEach((b,i)=>b.onclick=()=>go(i));
   view='result'; $('land').hidden=true; $('result').hidden=false;
-  mode('story'); go(0); scrollTo(0,0);
+  applyUI(); mode(new URLSearchParams(location.search).get('view')==='all'?'all':'story'); if(!document.body.classList.contains('all')) go(0); scrollTo(0,0);
 }
 const DUR=7500;
 function go(i){
@@ -420,17 +526,18 @@ addEventListener('keydown',e=>{ if(view!=='result'||e.target.tagName==='INPUT') 
 
 // ---------- PNG export ----------
 const DL_ICON = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11m0 0-4.5-4.5M12 15l4.5-4.5M5 19h14"/></svg>`;
-const DL_LABEL = `${DL_ICON}<span>PNG indir</span>`;
+const DL_LABEL = () => `${DL_ICON}<span>${t('dl')}</span>`;
 let shot = null;
 async function exportCard(card, btn){
   if(!card || btn.getAttribute('aria-busy')==='true') return;
-  const i = +card.dataset.i, wasHeld = story.held;
-  btn.setAttribute('aria-busy','true'); btn.classList.remove('err'); btn.querySelector('span').textContent = 'Hazırlanıyor…';
+  const i = +card.dataset.i, wasHeld = story.held, label = btn.querySelector('span');
+  btn.setAttribute('aria-busy','true'); btn.classList.remove('err'); label.textContent = t('dlBusy');
   story.held = true;
   try{
     shot ??= import('/vendor/modern-screenshot-4.7.0.mjs');
     const { domToBlob } = await shot;
     await document.fonts.ready;
+    const fmt = cardFmt(card);
     card.querySelectorAll('[data-count]').forEach(n=>n.textContent=fmt(+n.dataset.count));
     card.classList.add('snap');
     story.drawers.get(card)(performance.now()/1000);
@@ -444,10 +551,10 @@ async function exportCard(card, btn){
       const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name;
       document.body.append(a); a.click(); a.remove(); setTimeout(()=>URL.revokeObjectURL(a.href), 4000);
     }
-    btn.querySelector('span').textContent = 'İndirildi';
-    setTimeout(()=>{ if(btn.getAttribute('aria-busy')!=='true') btn.querySelector('span').textContent='PNG indir'; }, 1800);
+    label.textContent = t('dlDone');
+    setTimeout(()=>{ if(btn.getAttribute('aria-busy')!=='true') label.textContent = t('dl'); }, 1800);
   }catch(e){
-    console.error(e); btn.classList.add('err'); btn.querySelector('span').textContent = 'Olmadı, tekrar dene';
+    console.error(e); btn.classList.add('err'); label.textContent = t('dlErr');
   }finally{
     card.classList.remove('snap'); btn.removeAttribute('aria-busy'); story.held = wasHeld;
   }
@@ -471,6 +578,7 @@ function frame(now){
 }
 requestAnimationFrame(frame);
 
+applyUI();
 const initial = new URLSearchParams(location.search).get('site');
 if(initial) load(initial, false); else $('site').focus();
 </script>

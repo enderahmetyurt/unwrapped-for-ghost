@@ -26,12 +26,12 @@ function privateIp(ip) {
 }
 
 async function assertPublic(u) {
-  if (!['http:', 'https:'].includes(u.protocol)) throw new UserError('invalid_url', 'Sadece http/https adresleri.');
-  if (u.port && !['80', '443'].includes(u.port)) throw new UserError('invalid_url', 'Bu port desteklenmiyor.');
-  if (u.username || u.password) throw new UserError('invalid_url', 'Adreste kullanıcı bilgisi olmamalı.');
+  if (!['http:', 'https:'].includes(u.protocol)) throw new UserError('blocked_url', 'Sadece http/https adresleri.');
+  if (u.port && !['80', '443'].includes(u.port)) throw new UserError('blocked_url', 'Bu port desteklenmiyor.');
+  if (u.username || u.password) throw new UserError('blocked_url', 'Adreste kullanıcı bilgisi olmamalı.');
   let addrs;
-  try { addrs = await lookup(u.hostname, { all: true }); } catch { throw new UserError('unreachable', 'Bu adres bulunamadı.', 404); }
-  if (!addrs.length || addrs.some(a => privateIp(a.address))) throw new UserError('invalid_url', 'Bu adrese erişilemez.');
+  try { addrs = await lookup(u.hostname, { all: true }); } catch { throw new UserError('not_found', 'Bu adres bulunamadı.', 404); }
+  if (!addrs.length || addrs.some(a => privateIp(a.address))) throw new UserError('blocked_url', 'Bu adrese erişilemez.');
 }
 
 async function safeFetch(url, { maxBytes = 6e6, json = false, binary = false } = {}) {
@@ -66,20 +66,20 @@ const attr = (html, name) => (html.match(new RegExp(`${name}="([^"]+)"`)) || [])
 
 async function buildWrapped(input, year) {
   let raw = String(input || '').trim();
-  if (!raw) throw new UserError('invalid_url', 'Bir site adresi yaz.');
+  if (!raw) throw new UserError('empty', 'Bir site adresi yaz.');
   if (!/^https?:\/\//i.test(raw)) raw = 'https://' + raw;
   let site; try { site = new URL(raw); } catch { throw new UserError('invalid_url', 'Bu bir web adresine benzemiyor.'); }
   site.hash = ''; site.search = '';
 
   const home = await safeFetch(site);
-  if (!home.ok) throw new UserError('unreachable', `Site ${home.status} döndürdü.`, 502);
+  if (!home.ok) throw Object.assign(new UserError('http_status', `Site ${home.status} döndürdü.`, 502), { detail: { status: home.status } });
   const html = home.text, base = home.url;
   const key = (html.match(/data-key="([a-f0-9]{26})"/) || [])[1];
   const apiRaw = attr(html, 'data-api');
   const isGhost = /<meta name="generator" content="Ghost/i.test(html);
-  if (!key || !apiRaw) throw new UserError('not_ghost', isGhost
-    ? 'Bu bir Ghost sitesi ama genel içerik anahtarı sayfada yok (site araması kapalı olabilir).'
-    : 'Bu bir Ghost sitesine benzemiyor.', 422);
+  if (!key || !apiRaw) throw isGhost
+    ? new UserError('ghost_no_key', 'Bu bir Ghost sitesi ama genel içerik anahtarı sayfada yok (site araması kapalı olabilir).', 422)
+    : new UserError('not_ghost', 'Bu bir Ghost sitesine benzemiyor.', 422);
   const api = new URL(apiRaw, base).href.replace(/\/?$/, '/');
 
   const settings = (await safeFetch(`${api}settings/?key=${key}`, { json: true })).data?.settings || {};
@@ -91,7 +91,7 @@ async function buildWrapped(input, year) {
     posts.push(...r.data.posts);
     if (!r.data.meta?.pagination?.next) break;
   }
-  if (!posts.length) throw new UserError('no_posts', `${year} yılında yayımlanmış yazı bulunamadı.`, 404);
+  if (!posts.length) throw Object.assign(new UserError('no_posts', `${year} yılında yayımlanmış yazı bulunamadı.`, 404), { detail: { year } });
 
   // public comment counts (Ghost native comments); missing → comments disabled
   const countsApi = attr(html, 'data-comments-counts-api') || attr(html, 'comments-counts-api') || new URL('members/api/comments/counts/', base.origin + base.pathname.replace(/\/?$/, '/')).href;
@@ -116,7 +116,7 @@ async function buildWrapped(input, year) {
   });
   const top = (m, n) => [...m].sort((a, b) => b[1] - a[1]).slice(0, n);
   return {
-    site: { url: base.origin + base.pathname.replace(/\/$/, ''), title: settings.title || base.hostname, description: settings.description || '', accent: settings.accent_color || null, icon: settings.icon || null },
+    site: { url: base.origin + base.pathname.replace(/\/$/, ''), title: settings.title || base.hostname, description: settings.description || '', accent: settings.accent_color || null, icon: settings.icon || null, locale: settings.locale || null },
     year: String(year), commentsOn, posts: out, topWords: top(words, 10), fillers: top(fills, 4),
   };
 }
@@ -176,7 +176,7 @@ http.createServer(async (req, res) => {
     if (u.pathname === '/healthz') return send(res, 200, 'ok', 'text/plain');
     return send(res, 404, 'Not found', 'text/plain');
   } catch (e) {
-    if (e instanceof UserError) return send(res, e.status, { error: e.code, message: e.message });
+    if (e instanceof UserError) return send(res, e.status, { error: e.code, message: e.message, ...(e.detail || {}) });
     console.error(e);
     return send(res, 500, { error: 'internal', message: 'Bir şeyler ters gitti.' });
   }
