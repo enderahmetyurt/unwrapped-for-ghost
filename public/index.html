@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Ghost Unwrapped</title>
+<title>Unwrapped for Ghost</title>
 <meta name="description" content="Ghost ile çalışan blogunun yıl özetini kart kart çıkar.">
 <link rel="preload" href="/fonts/anybody-latin.woff2" as="font" type="font/woff2" crossorigin>
 <style>
@@ -50,6 +50,9 @@ form button:disabled{opacity:.6;cursor:progress;transform:none}
 .dots::after{content:"";animation:dots 1.2s steps(4) infinite}
 @keyframes dots{0%{content:""}25%{content:"."}50%{content:".."}75%{content:"..."}}
 .land footer{padding:18px 24px;font-size:13px;color:rgba(246,241,234,.5)}
+.land footer p{margin:0}
+.land footer .legal{margin-top:6px;font-size:12px;color:rgba(246,241,234,.38)}
+.land footer .legal a{color:inherit}
 
 /* ---------- result chrome ---------- */
 .top{display:flex;justify-content:space-between;align-items:center;gap:12px;max-width:1040px;margin:0 auto;padding:16px 16px 12px}
@@ -169,7 +172,7 @@ body.all .spread{display:grid}
 
 <section class="land" id="land">
   <canvas id="landInk"></canvas>
-  <header><span>Ghost Unwrapped</span><div class="right"><a href="https://ghost.org" target="_blank" rel="noopener" data-t="whatGhost"></a><div class="langs" role="group" aria-label="Language"><button type="button" data-lang="tr">TR</button><button type="button" data-lang="en">EN</button><button type="button" data-lang="de">DE</button><button type="button" data-lang="fr">FR</button></div></div></header>
+  <header><span>Unwrapped for Ghost®</span><div class="right"><a href="https://ghost.org" target="_blank" rel="noopener" data-t="whatGhost"></a><div class="langs" role="group" aria-label="Language"><button type="button" data-lang="tr">TR</button><button type="button" data-lang="en">EN</button><button type="button" data-lang="de">DE</button><button type="button" data-lang="fr">FR</button></div></div></header>
   <div class="hero">
     <h1><span id="heroA" style="display:inline;color:inherit"></span><span id="heroYear"></span></h1>
     <p data-t="intro"></p>
@@ -180,7 +183,7 @@ body.all .spread{display:grid}
     <p class="hint"><span data-t="try"></span> <button type="button" data-ex="enderahmetyurt.com">enderahmetyurt.com</button></p>
     <p class="msg" id="msg" role="status" aria-live="polite"></p>
   </div>
-  <footer data-t="note"></footer>
+  <footer><p data-t="note"></p><p class="legal"><span data-t="indep"></span> Ghost is a trademark of Ghost Foundation – <a href="https://ghost.org" target="_blank" rel="noopener">https://ghost.org</a></p></footer>
 </section>
 
 <section id="result" hidden>
@@ -226,6 +229,7 @@ const T = {
     whatGhost:'Ghost nedir?', heroA:'Blogunun', heroB:()=>poss(YEAR),
     intro:'Ghost ile çalışan bir blogun adresini yaz. Yılın yazılarını okuyup altı karta dökelim: ritmin, türün, en çok konuşulan yazın, en çok tekrarladığın kelime. Kartlar blogun dilinde açılır, dili üstten değiştirebilirsin.',
     placeholder:'ornekblog.com', siteLabel:'Blog adresi', create:'Oluştur', try:'Denemek için:',
+    indep:'Unwrapped for Ghost bağımsız bir projedir; Ghost Foundation ile bağlantısı yoktur, onun tarafından onaylanmamış ya da desteklenmemiştir.',
     note:'Sadece herkese açık veriler okunur: yazılar, etiketler, yorum sayıları. Görüntülenme sayıları herkese açık olmadığı için yok.',
     reading:h=>`${h} okunuyor`, again:'← Başka blog', story:'Hikâye', all:'Hepsi', view:'Görünüm',
     help:'Dokun ya da ← → · basılı tut, dursun', prev:'Önceki kart', next:'Sonraki kart', card:i=>`${i}. kart`,
@@ -240,6 +244,7 @@ const T = {
     whatGhost:'What’s Ghost?', heroA:'Your blog’s', heroB:()=>YEAR,
     intro:'Enter the address of any blog that runs on Ghost. We read the year’s posts and turn them into six cards: your rhythm, your genre, your most-discussed post, the word you repeat most. Cards open in the blog’s language; switch it at the top.',
     placeholder:'yourblog.com', siteLabel:'Blog address', create:'Create', try:'Try it with',
+    indep:'Unwrapped for Ghost is an independent project. It is not affiliated with, endorsed or sponsored by Ghost Foundation.',
     note:'Only public data is read: posts, tags and comment counts. View counts aren’t public, so they aren’t here.',
     reading:h=>`Reading ${h}`, again:'← Another blog', story:'Story', all:'All', view:'View',
     help:'Tap or use ← → · hold to pause', prev:'Previous card', next:'Next card', card:i=>`Card ${i}`,
@@ -254,6 +259,7 @@ const T = {
     whatGhost:'Was ist Ghost?', heroA:'Dein Blog', heroB:()=>YEAR,
     intro:'Gib die Adresse eines Blogs ein, der mit Ghost läuft. Wir lesen die Beiträge des Jahres und machen daraus sechs Karten: dein Rhythmus, dein Genre, dein meistdiskutierter Beitrag, das Wort, das du am häufigsten wiederholst. Die Karten öffnen in der Sprache des Blogs, oben kannst du sie wechseln.',
     placeholder:'deinblog.de', siteLabel:'Blog-Adresse', create:'Erstellen', try:'Zum Ausprobieren:',
+    indep:'Unwrapped for Ghost ist ein unabhängiges Projekt und steht in keiner Verbindung zur Ghost Foundation, die es weder unterstützt noch empfiehlt.',
     note:'Gelesen werden nur öffentliche Daten: Beiträge, Tags und Kommentarzahlen. Aufrufzahlen sind nicht öffentlich, deshalb fehlen sie.',
     reading:h=>`${h} wird gelesen`, again:'← Anderer Blog', story:'Story', all:'Alle', view:'Ansicht',
     help:'Tippen oder ← → · gedrückt halten zum Pausieren', prev:'Vorherige Karte', next:'Nächste Karte', card:i=>`Karte ${i}`,
@@ -268,6 +274,7 @@ const T = {
     whatGhost:'C’est quoi Ghost ?', heroA:'Ton blog en', heroB:()=>YEAR,
     intro:'Saisis l’adresse d’un blog propulsé par Ghost. On lit les articles de l’année et on en fait six cartes : ton rythme, ton genre, ton article le plus commenté, le mot que tu répètes le plus. Les cartes s’ouvrent dans la langue du blog, tu peux la changer en haut.',
     placeholder:'tonblog.fr', siteLabel:'Adresse du blog', create:'Créer', try:'Pour essayer :',
+    indep:'Unwrapped for Ghost est un projet indépendant, sans lien avec la Ghost Foundation, qui ne le soutient ni ne l’approuve.',
     note:'Seules les données publiques sont lues : articles, tags et nombre de commentaires. Les vues ne sont pas publiques, elles n’y sont donc pas.',
     reading:h=>`Lecture de ${h}`, again:'← Autre blog', story:'Story', all:'Toutes', view:'Vue',
     help:'Touche ou ← → · maintiens pour mettre en pause', prev:'Carte précédente', next:'Carte suivante', card:i=>`Carte ${i}`,
@@ -296,7 +303,7 @@ function applyUI(){
   document.querySelectorAll('[data-lang]').forEach(b=>b.setAttribute('aria-pressed', b.dataset.lang===UI));
   document.querySelectorAll('.dl').forEach(b=>{ if(b.getAttribute('aria-busy')!=='true'){ b.innerHTML = DL_LABEL(); } });
   if (story) { $('prev').setAttribute('aria-label', t('prev')); $('next').setAttribute('aria-label', t('next')); story.tk.forEach((b,i)=>b.setAttribute('aria-label', t('card', i+1))); }
-  else document.title = `Ghost Unwrapped ${YEAR}`;
+  else document.title = `Unwrapped for Ghost ${YEAR}`;
   if (lastErr) showErr(lastErr);
 }
 // switching the site language also re-renders the cards in that language
@@ -384,7 +391,7 @@ $('form').addEventListener('submit', e=>{ e.preventDefault(); load($('site').val
 document.querySelectorAll('[data-ex]').forEach(b=>b.onclick=()=>load(b.dataset.ex));
 $('again').onclick = ()=>{ history.pushState({}, '', location.pathname); toLand(); };
 addEventListener('popstate', ()=>{ const s=new URLSearchParams(location.search).get('site'); s ? load(s,false) : toLand(); });
-function toLand(){ view='land'; freeCards(); story=null; reviveLand(); lastData=null; UI=preferredUI(); applyUI(); $('result').hidden=true; $('land').hidden=false; document.body.classList.remove('all'); document.title = `Ghost Unwrapped ${YEAR}`; $('site').focus(); }
+function toLand(){ view='land'; freeCards(); story=null; reviveLand(); lastData=null; UI=preferredUI(); applyUI(); $('result').hidden=true; $('land').hidden=false; document.body.classList.remove('all'); document.title = `Unwrapped for Ghost ${YEAR}`; $('site').focus(); }
 
 // ---------- card language (the blog's) ----------
 const PERSONA_KIND = [

@@ -1,4 +1,4 @@
-// Ghost Unwrapped — zero-dependency Node server (Node 18+).
+// Unwrapped for Ghost — zero-dependency Node server (Node 18+).
 // GET /                      → the app
 // GET /api/wrapped?site=…    → year-in-review JSON for a public Ghost site
 import http from 'node:http';
@@ -9,7 +9,7 @@ import net from 'node:net';
 const PORT = +process.env.PORT || 3000;
 // January and February still look back at the year that just ended
 const wrapYear = (d = new Date()) => String(d.getFullYear() - (d.getMonth() < 2 ? 1 : 0));
-const UA = 'GhostUnwrapped/1.0';
+const UA = 'UnwrappedForGhost/1.0';
 const INDEX = new URL('./public/index.html', import.meta.url);
 
 // ---------- safe fetching (user-supplied URLs → guard against SSRF) ----------
@@ -210,4 +210,4 @@ http.createServer(async (req, res) => {
     console.error(e);
     return send(res, 500, { error: 'internal', message: 'Bir şeyler ters gitti.' });
   }
-}).listen(PORT, () => console.log(`Ghost Unwrapped → http://localhost:${PORT}`));
+}).listen(PORT, () => console.log(`Unwrapped for Ghost → http://localhost:${PORT}`));

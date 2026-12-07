@@ -1,4 +1,4 @@
-# Ghost Unwrapped
+# Unwrapped for Ghost
 
 Paste a public Ghost blog address, get six animated year-in-review cards.
 
@@ -12,3 +12,7 @@ Node 18+, no dependencies.
 - `public/index.html`: landing form, the WebGL ink cards, story and grid views. Interface and cards in Turkish, English, German and French; cards open in the Ghost site's locale and re-render when the language is switched. `/?site=example.com` opens a site directly, so links are shareable.
 
 Deploy anywhere that runs a long-lived Node process (Render, Railway, Fly.io, a VPS). Fetching user-supplied URLs is guarded: http/https only, ports 80/443, public IPs only (checked on every redirect), 10 s timeout, size cap.
+
+---
+
+Unwrapped for Ghost is an independent project. It is not affiliated with, endorsed or sponsored by Ghost Foundation. Ghost is a trademark of Ghost Foundation - https://ghost.org
