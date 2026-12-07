@@ -13,6 +13,10 @@ Node 18+, no dependencies.
 
 Deploy anywhere that runs a long-lived Node process (Render, Railway, Fly.io, a VPS). Fetching user-supplied URLs is guarded: http/https only, ports 80/443, public IPs only (checked on every redirect), 10 s timeout, size cap.
 
+## License
+
+MIT, see [LICENSE](LICENSE). Bundled third-party files keep their own licenses: the Anybody font (SIL Open Font License 1.1) in `public/fonts/` and modern-screenshot (MIT) in `public/vendor/`.
+
 ---
 
 Unwrapped for Ghost is an independent project. It is not affiliated with, endorsed or sponsored by Ghost Foundation. Ghost is a trademark of Ghost Foundation - https://ghost.org
