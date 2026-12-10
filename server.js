@@ -166,8 +166,17 @@ const send = (res, status, body, type = 'application/json; charset=utf-8', extra
   res.end(typeof body === 'string' ? body : JSON.stringify(body));
 };
 
+// Old hostnames that carry the Ghost mark move to the new domain (Ghost trademark policy)
+const HOME = 'https://unwrapmyblog.com';
+const OLD_HOSTS = new Set(['ghostunwrapped.com', 'www.ghostunwrapped.com', 'ghost-unwrapped.onrender.com']);
+
 http.createServer(async (req, res) => {
   const u = new URL(req.url, 'http://x');
+  const host = (req.headers.host || '').toLowerCase().replace(/:\d+$/, '');
+  if (OLD_HOSTS.has(host) && u.pathname !== '/healthz') {
+    res.writeHead(301, { location: HOME + req.url, 'cache-control': 'public, max-age=86400' });
+    return res.end();
+  }
   try {
     if (req.method !== 'GET') return send(res, 405, { error: 'method' });
     if (u.pathname === '/api/wrapped') {

@@ -1,6 +1,6 @@
 # Unwrapped for Ghost
 
-Paste a public Ghost blog address, get six animated year-in-review cards.
+Paste a public Ghost blog address, get six animated year-in-review cards. Live at https://unwrapmyblog.com
 
 ```bash
 npm start            # http://localhost:3000  (PORT=xxxx to change)
